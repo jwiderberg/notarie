@@ -73,6 +73,9 @@ enum SettingKey: String, CaseIterable, Sendable {
     case systemAudioExcludedBundleIDs
     case systemAudioEngine
     case diarizeEnabled
+    case macCalendars
+    case suggestInvitees
+    case recognizeVoices
     case readCallWindow
     case echoCancellationEnabled
     case markdownFullMeetingDetails
@@ -102,6 +105,9 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .systemAudioExcludedBundleIDs: return AnySettingSpec(Setting.systemAudioExcludedBundleIDs)
         case .systemAudioEngine: return AnySettingSpec(Setting.systemAudioEngine)
         case .diarizeEnabled: return AnySettingSpec(Setting.diarizeEnabled)
+        case .macCalendars: return AnySettingSpec(Setting.macCalendars)
+        case .suggestInvitees: return AnySettingSpec(Setting.suggestInvitees)
+        case .recognizeVoices: return AnySettingSpec(Setting.recognizeVoices)
         case .readCallWindow: return AnySettingSpec(Setting.readCallWindow)
         case .echoCancellationEnabled: return AnySettingSpec(Setting.echoCancellationEnabled)
         case .markdownFullMeetingDetails: return AnySettingSpec(Setting.markdownFullMeetingDetails)
@@ -307,6 +313,16 @@ enum Setting {
     static let diarizeEnabled: SettingSpec<Bool> = .bool(
         .diarizeEnabled, env: "DIARIZE", default: true,
         "Split the \"Them\" stream into distinct speakers with the local diarizer.")
+    static let macCalendars: SettingSpec<[String]> = .list(
+        .macCalendars, env: nil, default: [], lowercase: false, emptyIsDefault: true,
+        display: { $0.isEmpty ? "(all)" : "\($0.count) chosen" },
+        "The macOS Calendar calendars to read, as Settings › Calendar saves them (--calendars prints each one's value).")
+    static let suggestInvitees: SettingSpec<Bool> = .bool(
+        .suggestInvitees, env: "SUGGEST_INVITEES", default: false,
+        "Offer the guests of the macOS Calendar events during a recording as names for its speakers. Needs Calendar access; nothing is stored or sent.")
+    static let recognizeVoices: SettingSpec<Bool> = .bool(
+        .recognizeVoices, env: "RECOGNIZE_VOICES", default: false,
+        "Keep voiceprints (encrypted, on this Mac) and ask whether voices in different recordings are the same person. Nobody is named automatically.")
     static let readCallWindow: SettingSpec<Bool> = .bool(
         .readCallWindow, env: "READ_CALL_WINDOW", default: false,
         "While recording, read the call window (Zoom, Teams, Meet) every 2 s for participant names, the active speaker and captions, to name the speakers. Needs Screen Recording; only the text is kept.")

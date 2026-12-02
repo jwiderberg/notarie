@@ -72,6 +72,7 @@ stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <
 (a cloud `--model` is the consent to send that audio), `--probe-language <slug>`
 (per-stream language scores + decision, for calibrating `STT_LANGUAGE_MARGIN`),
 `--detect-lang <audio>`, `--dup-check <slug>`, `--diarize <audio>`,
+`--voice-check <audio> <audio> …`, `--voice-windows [--snapshot <dir>]`,
 `--echo-cancel <mic-audio> <system-audio> <out.caf>`,
 `--import-file <path> [--title T] [--model <id>]`, `--deliver <slug> [--run]`
 (the delivery plan, or one attempt per pending sink), `--cleanup-test`,
@@ -303,6 +304,66 @@ of a meeting while the menubar keeps saying "recording". The rules:
   threshold). `CoreAudioHAL.swift`: the Core Audio property helpers used by
   the taps engine and `AudioRoute` (the default devices, for logs and
   harnesses; any HAL failure → nil).
+- **Speaker names** (`SlotResults.swift`): `TranscriptionJob.finish` writes
+  `results.json` (STT segments with voice ids, roomOnMic, call evidence, the
+  user's names; 0600) before transcript.md, and `TranscriptionJob.rename`
+  rebuilds the transcript and every sink's artifacts from it and resets
+  deliveries. Both hold `resultsLock`, taken before the meta lock, never
+  inside it. `SpeakerLabels` is the only place that decides a segment's
+  label: in-room "System audio" > user's name > calendar 1:1 > call-window
+  voice > call-window sole other > letter; the mic is "Me" unless in-room
+  with two voices. Voice keys ("system:A", "system:" for an unlettered
+  stream, "mic:B") mean something only within one `generation`, new with
+  every transcription; a re-transcription carries names to the voice that
+  shares more than half of the speech in both directions. Anything that
+  stores a key must store the generation and pass it to `rename`.
+  `SpeakerSuggestions` lists names to pick (invitees, call window, people
+  named before; "Last, First" turned round, first.last@ addresses read as
+  names); they are never filled in or applied. With `suggestInvitees`
+  (`SUGGEST_INVITEES`, default off) `InviteLookup` adds the guests of the
+  chosen macOS calendars' events during the recording (same title, else events covering at
+  least half of it), whatever `calendarSource` is. Looked up when the
+  window opens; keep it out of meta, payloads and logs, and never use an
+  EventKit id from it. `--invitees [count]` prints counts only (bundle,
+  `open -n`).
+  Letters of a cloud transcription sent in several parts start over in each
+  part (`lettersRestart`), so its voices get no names, typed or from the call window. An unreadable
+  results.json is moved aside, never overwritten. Every write (transcription
+  or rename) has a `revision`: meta's `pending_revision` is set before any
+  file changes and cleared, with `transcript_revision` set, by the last
+  step. Launch (before recovery, pruning and delivery) and the delivery
+  tick finish a pending write; until then the slot is neither delivered
+  nor pruned. `recordOutcome` counts a
+  delivery only for the revision it was made from; a success for an older
+  one resets every delivery, since the older text may have landed last.
+- **Voices across recordings** (`VoiceData` rules, `VoiceStore` encrypted
+  `voices.enc`, `VoiceWindows`; `RECOGNIZE_VOICES` / `recognizeVoices`,
+  default off, with a consent alert in Settings): the diarizer's voice
+  embedding (unit length, `Diarizer.voiceModel`; change that name when
+  FluidAudio changes its embeddings) becomes a `VoiceSample` for each voice
+  with ≥ 15 s that the transcript can name; an unlettered stream counts as
+  one voice when that voice has ≥ 90 % of the speech (a 1:1 is diarized just
+  for this). Never the mic on a call, never the cloud engine. Nothing
+  is linked or named without an answer or a typed name; keep it so until the
+  stored answers (similarity, shorter speech) support a threshold. Questions
+  compare the nearest samples (no averages), cosine similarity ≥ 0.5, never
+  two voices of one recording, two different names or an earlier
+  "Different". A rival within 0.05 blocks a question only when it is known
+  to be someone else: unlinked recordings of one person always score alike.
+  "Not sure" waits for a newer sample. Only the app passes a store to
+  `TranscriptionJob.run`; the harnesses never do, and a sample whose
+  transcription was replaced behind the store's back loses its key instead
+  of naming the wrong voice. The store fails closed (no key or a damaged
+  file is an error, never an empty store). Unnamed samples go at launch
+  when their audio is gone; what was said about a removed sample passes to
+  the rest of its group. A job takes a `Consent` when it starts and stores
+  nothing new if the setting was turned off or anyone was forgotten since.
+  Names an answer changes are queued in the store (`pending`) until their
+  transcripts are written. Forgetting leaves names in transcripts. Clips
+  stop before a recording starts.
+  `--voice-check <audio> <audio> …` prints voices, similarities and what
+  would be asked; `--voice-windows [--snapshot <dir>]` shows both windows on
+  invented data; neither stores anything or needs the Keychain.
 - **Call window** (`CallObserver`, `CallWindow.swift`, `CallFrames.swift`,
   `CallEvidence.swift`; `READ_CALL_WINDOW`, default off; needs Screen
   Recording): while recording, every 2 s, screenshot the meeting window
@@ -322,6 +383,20 @@ of a meeting while the menubar keeps saying "recording". The rules:
   `MarkdownFolderSink` adds attendees and location to the frontmatter and
   the notes as a quoted "Invite notes" section (HTML reduced to text, capped
   at 8,000 characters). transcript.md itself is never changed by it.
+- **macOS Calendar** (`EventKitCalendar`, `CalendarRef` and
+  `CalendarEvents` in InviteLookup.swift; `macCalendars`, no env name):
+  only the calendars ticked in Settings › Calendar are read, for the
+  prompt, the picker, tagging and name suggestions; nothing stored means
+  all. A chosen calendar is found by identifier, else by account and name
+  when exactly one fits (a full sync changes identifiers); if none is left,
+  nothing is read, never everything (EventKit takes an empty list for all).
+  Declined meetings are left out. A meeting in two calendars comes once
+  (same id, or same title and times), with the fuller guest list. Event ids
+  are `ext:` + a hash of the iCal UID and the occurrence's original start,
+  frozen by a test. The user's own entry gets OWNER_EMAIL: they may be
+  invited at another address, and a 1:1 would have two "others". Rooms and
+  groups are no attendees. `--calendars [days]` lists the calendars ([x] =
+  read) and counts the meetings, no titles or guests (bundle, `open -n`).
 - **Menu bar item while recording** (`StatusItemPolicy` in
   GlobalHotKey.swift, `StatusItemPolicyTests`): the counter is drawn in SF
   Mono so it holds its width. The item has no menu of its own while

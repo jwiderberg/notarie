@@ -26,6 +26,7 @@ enum TranscriptionJob {
         case noAudio(String)
         case cloudRefusedForLocalOnly(String)
         case badSegmentTimes(index: Int, start: Float, end: Float)
+        case noResults(String)
         var description: String {
             switch self {
             case .noAudio(let slug):
@@ -34,6 +35,8 @@ enum TranscriptionJob {
                 return "refused: this recording is local-only and \(model) runs in the cloud. Pass --force-cloud (CLI) to send it anyway."
             case .badSegmentTimes(let index, let start, let end):
                 return "transcript segment \(index) has bad times (start \(start), end \(end)); nothing was written"
+            case .noResults(let slug):
+                return "\(slug) was transcribed before speaker renaming existed. Re-transcribe it to rename its speakers."
             }
         }
     }
@@ -43,6 +46,7 @@ enum TranscriptionJob {
         slot: OutboxSlot,
         model: TranscriptionModel = .default,
         allowCloudForLocalOnly: Bool = false,
+        voices: VoiceStore? = nil,
         onProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> TranscriptBuilder.Output {
         // Reload meta from disk so the call is decoupled from any in-memory
@@ -60,6 +64,13 @@ enum TranscriptionJob {
         // Skipped in a 1:1 — the stream IS the other attendee by name.
         let diarize = Config.diarizationEnabled() && model.engine == .whisperKit
             && (meta.isSingleStream || TranscriptBuilder.soleOtherAttendeeName(meta.attendees) == nil)
+        // Voices are only read from a recording that may be compared with
+        // others: the setting is on, and it isn't a local-only one. In a 1:1
+        // the diarizer then runs for the voice alone.
+        let collect = voices != nil && Config.recognizeVoices() && meta.local_only != true
+            && Config.diarizationEnabled() && model.engine == .whisperKit
+        let collecting = collect ? voices?.consent() : nil
+        var heard: Diarization?
         // Progress budget: the diarization pass is fast next to STT, so it
         // takes the last tenth when it runs.
         // (An in-room meeting may diarize the mic instead, so the share is
@@ -79,12 +90,15 @@ enum TranscriptionJob {
                 onProgress: onProgress.map { cb in { @Sendable f in cb(f * sttShare) } }
             )
             if diarize {
-                results = await labelSpeakers(results, audio: audio, onProgress: onProgress.map { cb in { @Sendable f in cb(sttShare + f * (1 - sttShare)) } })
+                heard = await diarizeAudio(audio, onProgress: onProgress.map { cb in { @Sendable f in cb(sttShare + f * (1 - sttShare)) } })
+                if let labels = heard?.labels { results = Diarizer.label(results, with: labels) }
             }
-            return try finish(
+            let output = try finish(
                 slot: slot, meta: meta, micResults: [], systemResults: results,
                 provenance: TranscriptionProvenance(engine: model.engine.rawValue, model: model.rawValue, transcribed_at: Date())
             )
+            keepVoices(heard, consent: collecting, labelled: heard?.labels != nil, onMic: false, slot: slot, in: voices)
+            return output
         }
 
         // When the mic and system streams are near-duplicates (recording on
@@ -177,11 +191,14 @@ enum TranscriptionJob {
         let diarizeProgress = progress.map { cb in { @Sendable (f: Double) in cb(sttShare + f * (1 - sttShare)) } }
         if roomOnMic {
             if Config.diarizationEnabled(), model.engine == .whisperKit, !micResults.isEmpty {
-                micResults = await labelSpeakers(micResults, audio: micForSTT, onProgress: diarizeProgress)
+                heard = await diarizeAudio(micForSTT, onProgress: diarizeProgress)
+                if let labels = heard?.labels { micResults = Diarizer.label(micResults, with: labels) }
             }
-        } else if diarize && !duplicate && !systemResults.isEmpty {
-            systemResults = await labelSpeakers(systemResults, audio: systemAudio, onProgress: diarizeProgress)
+        } else if (diarize || collect) && !duplicate && !systemResults.isEmpty {
+            heard = await diarizeAudio(systemAudio, onProgress: diarizeProgress)
+            if diarize, let labels = heard?.labels { systemResults = Diarizer.label(systemResults, with: labels) }
         }
+        let labelled = (roomOnMic || diarize) && heard?.labels != nil
         if roomOnMic {
             jobLog.notice("\(slot.slug, privacy: .public): no speech on the system track; the mic's voices are separated as an in-room meeting")
         }
@@ -192,28 +209,67 @@ enum TranscriptionJob {
             jobLog.notice("\(slot.slug, privacy: .public): call window: \(call.others.count, privacy: .public) other participant(s), \(call.voiceNames.count, privacy: .public) voice(s) named, \(call.corrections.count, privacy: .public) spelling fix(es), \(call.captionFills.count, privacy: .public) caption fill(s)")
         }
 
-        return try finish(
+        let output = try finish(
             slot: slot, meta: meta, micResults: micResults, systemResults: systemResults,
             provenance: TranscriptionProvenance(engine: model.engine.rawValue, model: model.rawValue, transcribed_at: Date()),
             roomOnMic: roomOnMic, call: call
         )
+        keepVoices(heard, consent: collecting, labelled: labelled, onMic: roomOnMic, slot: slot, in: voices)
+        return output
+    }
+
+    /// Stores the voices of a finished transcription, and moves the ones
+    /// stored earlier for this recording to its new keys (which must happen
+    /// with the setting off too). No new voice is stored when the setting
+    /// was turned off or anyone was forgotten since the job began (`consent`
+    /// nil or outdated). Best-effort: the transcript is written.
+    private static func keepVoices(_ heard: Diarization?, consent: VoiceStore.Consent?, labelled: Bool, onMic: Bool,
+                                   slot: OutboxSlot, in store: VoiceStore?) {
+        guard let store, consent != nil || store.exists else { return }
+        do {
+            guard let results = try SlotResults.read(slot) else { return }
+            let meta = try Outbox.readMeta(from: slot.metaURL)
+            let wanted = consent != nil && Config.recognizeVoices() && meta.local_only != true
+            let new = wanted ? heard.map { samples($0, labelled: labelled, onMic: onMic, results: results, meta: meta, slug: slot.slug) } ?? [] : []
+            try store.transcribed(slug: slot.slug, results: results, new: new, consent: consent)
+        } catch {
+            jobLog.error("\(slot.slug, privacy: .public): couldn't store its voices: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// The share of an unlettered stream's speech one voice must have for
+    /// the stream to count as that voice.
+    static let soleVoiceShare = 0.9
+
+    /// One sample for each voice that can be named in the transcript and
+    /// spoke long enough to compare.
+    static func samples(_ heard: Diarization, labelled: Bool, onMic: Bool,
+                        results: SlotResults, meta: RecordingMeta, slug: String) -> [VoiceSample] {
+        let total = heard.voices.reduce(0) { $0 + $1.seconds }
+        let known = Dictionary(uniqueKeysWithValues: results.voices(meta).map { ($0.key, $0) })
+        return heard.voices.compactMap { voice in
+            guard voice.seconds >= VoiceData.minSeconds, !voice.embedding.isEmpty,
+                  labelled || voice.seconds >= total * soleVoiceShare else { return nil }
+            let id = labelled ? voice.speaker : nil
+            let key = onMic ? SpeakerKey.mic(id) : SpeakerKey.system(id)
+            guard let shown = known[key] else { return nil }
+            return VoiceSample(
+                slug: slug, generation: results.generation, key: key, title: meta.title, startedAt: meta.started_at,
+                model: Diarizer.voiceModel, seconds: voice.seconds, embedding: voice.embedding, onMic: onMic,
+                clipStart: voice.clipStart, clipEnd: voice.clipEnd, suggestedName: shown.suggestedName)
+        }
     }
 
     /// Best-effort: a diarization failure (models not downloadable, odd
     /// file) must never cost the transcript, so it logs and returns the
-    /// results unlabelled.
-    private static func labelSpeakers(
-        _ results: [STTResult], audio: URL, onProgress: (@Sendable (Double) -> Void)?
-    ) async -> [STTResult] {
+    /// nil; the segments then stay unlabelled.
+    private static func diarizeAudio(_ audio: URL, onProgress: (@Sendable (Double) -> Void)?) async -> Diarization? {
         do {
-            guard let turns = try await Diarizer.shared.diarize(audioPath: audio.path, onProgress: onProgress) else {
-                return results
-            }
-            return Diarizer.label(results, with: turns)
+            return try await Diarizer.shared.diarize(audioPath: audio.path, onProgress: onProgress)
         } catch {
             Transcriber.shared.trace?("diarize failed: \(error)")
             jobLog.error("diarization failed for \(audio.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public); transcript left unlabelled")
-            return results
+            return nil
         }
     }
 
@@ -230,13 +286,90 @@ enum TranscriptionJob {
         roomOnMic: Bool = false,
         call: CallEvidence? = nil
     ) throws -> TranscriptBuilder.Output {
+        try resultsLock.withLock {
+            var results = SlotResults(mic: micResults, system: systemResults, roomOnMic: roomOnMic, call: call)
+            results.provenance = provenance
+            results.lettersRestart = provenance.engine == TranscriptionModel.Engine.openAI.rawValue
+                && max(micResults.count, systemResults.count) > 1
+            if results.lettersRestart {
+                // The call window's name for a letter would go to everyone
+                // who has that letter in some part. Captions carry their own.
+                results.call?.voiceNames = call?.voiceNames.filter { $0.key.hasPrefix(CallEvidenceBuilder.captionSpeakerPrefix) } ?? [:]
+            }
+            do {
+                if let old = try SlotResults.read(slot) { results.carryNames(from: old, meta: meta) }
+            } catch {
+                jobLog.error("\(slot.slug, privacy: .public): can't read the previous results, speaker names are not carried over and the file is set aside: \(String(describing: error), privacy: .public)")
+                try SlotResults.setAside(slot)
+            }
+            return try write(slot: slot, meta: meta, results: results, newTranscription: true)
+        }
+    }
+
+    /// Gives voices a name (nil takes it away) and rebuilds the transcript
+    /// from results.json; every sink delivers it again. false when nothing
+    /// changed. With `generation`, changes nothing when the recording has
+    /// been transcribed again since: the keys mean other voices now. With
+    /// `followingCarried` too, names move once to the voices' new keys.
+    @discardableResult
+    static func rename(slot: OutboxSlot, changes: [String: String?], generation: UUID? = nil,
+                       followingCarried: Bool = false) throws -> Bool {
+        try resultsLock.withLock {
+            guard var results = try SlotResults.read(slot) else { throw JobError.noResults(slot.slug) }
+            var changes = changes
+            if let generation, generation != results.generation {
+                guard followingCarried, generation == results.previousGeneration, let carried = results.carried else { return false }
+                var moved: [String: String?] = [:]
+                for (key, name) in changes { if let now = carried[key] { moved.updateValue(name, forKey: now) } }
+                changes = moved
+            }
+            let before = results.names
+            for (key, name) in changes { results.names[key] = SpeakerName.clean(name) }
+            let meta = try Outbox.readMeta(from: slot.metaURL)
+            // An earlier write that failed halfway is finished even when
+            // the names are already these.
+            guard results.names != before || meta.pending_revision != nil else { return false }
+            results.revision = UUID()
+            try write(slot: slot, meta: meta, results: results, newTranscription: false)
+            return true
+        }
+    }
+
+    /// At launch: finishes a write that stopped halfway (a crash, a full
+    /// disk), so no changed transcript stays marked as delivered.
+    static func finishInterruptedWrite(slot: OutboxSlot) throws {
+        try resultsLock.withLock {
+            let meta = try Outbox.readMeta(from: slot.metaURL)
+            guard let pending = meta.pending_revision else { return }
+            if let results = try SlotResults.read(slot), results.revision == pending {
+                try write(slot: slot, meta: meta, results: results, newTranscription: true)
+            } else {
+                // It stopped before it changed anything.
+                try Outbox.mutateMeta(slot) { $0.pending_revision = nil }
+            }
+        }
+    }
+
+    /// Serialises every read-modify-write of results.json, so a rename while
+    /// the recording is transcribed again isn't lost. Taken before the meta
+    /// lock, never inside it.
+    private static let resultsLock = NSLock()
+
+    /// `newTranscription` false: the same transcription with other names.
+    @discardableResult
+    private static func write(
+        slot: OutboxSlot,
+        meta: RecordingMeta,
+        results: SlotResults,
+        newTranscription: Bool
+    ) throws -> TranscriptBuilder.Output {
         // Imports and slots made by older code may carry an un-normalised
         // title; the transcript's heading, frontmatter and the folder file
         // name all come from it, so bound it here too.
         var meta = meta
         meta.title = Outbox.normalizeTitle(meta.title)
-        let output = TranscriptBuilder.build(meta: meta, micResults: micResults, systemResults: systemResults,
-                                             roomOnMic: roomOnMic, call: call)
+        let output = TranscriptBuilder.build(meta: meta, micResults: results.mic, systemResults: results.system,
+                                             roomOnMic: results.roomOnMic, call: results.call, names: results.names)
         // Segment sanity check before anything is written: a NaN, negative or
         // reversed timestamp means the engine returned garbage, and a
         // transcript ordered by it would be nonsense. The audio stays, so
@@ -265,8 +398,12 @@ enum TranscriptionJob {
             // Keep the prior pass's languages if this engine reported none
             // (e.g. a cloud diarize rerun over a local transcript).
             if !output.languages.isEmpty { m.languages_detected = output.languages }
-            m.transcription = provenance
-            m.transcription_failures = nil
+            if newTranscription {
+                m.transcription = results.provenance ?? m.transcription
+                m.transcription_failures = nil
+            }
+            m.transcript_revision = results.revision
+            m.pending_revision = nil
             m.transcript_written_at = writtenAt
             // New transcript content supersedes every prior delivery: each
             // sink re-delivers, and the folder sink overwrites its old file
@@ -276,6 +413,10 @@ enum TranscriptionJob {
         var projected = (try? Outbox.readMeta(from: slot.metaURL)) ?? meta
         apply(&projected)
 
+        try Outbox.mutateMeta(slot, ifUnreadable: meta) { $0.pending_revision = results.revision }
+        // Before the transcript, so that whatever an interrupted write left
+        // changed can be rebuilt from it.
+        try results.write(to: slot)
         try output.markdown.write(to: slot.transcriptURL, atomically: true, encoding: .utf8)
         // Every sink the build registers, configured or not (the Markdown
         // folder writes nothing here: it copies transcript.md at delivery).

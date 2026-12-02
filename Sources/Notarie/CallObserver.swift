@@ -2,29 +2,74 @@
 // Reads the call window while a recording runs (Settings › Transcription ›
 // "Read the call window for names"; READ_CALL_WINDOW).
 //
-// Every 2 seconds: find the call window (again every 30 s, or after a
+// Every 2 seconds: find the call window (again every 10 s, or after a
 // failed capture, since the meeting window can change), take a screenshot,
 // read it (CallFrameReader) and append the derived CallFrame to the slot's
 // call.jsonl. The screenshot itself is dropped at once. Frames with nothing
 // on them aren't written. A tick that runs long (OCR on a big window takes
 // about a second) just delays the next one.
 //
+// The menu's Call Window list (while recording) shows the windows of the
+// last look, the automatic pick ticked; picking another window reads that
+// one for the rest of the recording (while it exists; when it closes the
+// automatic pick is read again), and "Don't Read a Window" stops reading.
+// The pick is not saved.
+//
 // Best-effort throughout: no window, no grant or a failed read costs a
 // frame, never the recording.
 //
 
+import CoreGraphics
 import Foundation
 import os
+import Synchronization
 
 private let callLog = Logger(subsystem: "com.jwiderberg.notarie", category: "CallWindow")
 
+enum CallWindowSelection: Equatable, Sendable {
+    case automatic
+    case window(CGWindowID)
+    case none
+}
+
 final class CallObserver: @unchecked Sendable {
     static let interval: Double = 2
-    static let refindInterval: Double = 30
+    static let refindInterval: Double = 10
+
+    struct State: Sendable {
+        var selection: CallWindowSelection = .automatic
+        /// The windows of the last look, for the menu.
+        var candidates: [CallWindowCandidate] = []
+        /// The best match of the last look.
+        var automatic: CGWindowID?
+        /// The window being read.
+        var reading: CGWindowID?
+        var refindNow = false
+    }
 
     private let url: URL
     private let titleOverride: String?
     private var task: Task<Void, Never>?
+    private let state = Mutex(State())
+
+    var snapshot: State { state.withLock { $0 } }
+
+    /// From the menu: read this window, the automatic pick, or none.
+    func select(_ selection: CallWindowSelection) {
+        state.withLock {
+            $0.selection = selection
+            $0.refindNow = true
+        }
+        let described: String
+        switch selection {
+        case .automatic: described = "automatic"
+        case .none: described = "none"
+        case .window(let id):
+            let label = snapshot.candidates.first(where: { $0.id == id })?.label() ?? "window \(id)"
+            described = label
+        }
+        callLog.notice("call window picked: \(described, privacy: .public)")
+    }
 
     /// `titleOverride` (harness): any window whose title contains it.
     init(url: URL, titleOverride: String? = nil) {
@@ -33,9 +78,8 @@ final class CallObserver: @unchecked Sendable {
     }
 
     func start() {
-        let url = url, titleOverride = titleOverride
-        task = Task.detached(priority: .utility) {
-            await Self.run(url: url, titleOverride: titleOverride)
+        task = Task.detached(priority: .utility) { [self] in
+            await run()
         }
     }
 
@@ -45,7 +89,8 @@ final class CallObserver: @unchecked Sendable {
         task = nil
     }
 
-    private static func run(url: URL, titleOverride: String?) async {
+    private func run() async {
+        let url = url, titleOverride = titleOverride
         let fm = FileManager.default
         if !fm.fileExists(atPath: url.path) { fm.createFile(atPath: url.path, contents: nil) }
         guard let handle = try? FileHandle(forWritingTo: url) else {
@@ -61,11 +106,36 @@ final class CallObserver: @unchecked Sendable {
         var apps = Set<String>()
         var reportedMissing = false
         var foundTitle: String?
+        var lastRejected: [String] = []
+        var rejectedLogs = 0
         while !Task.isCancelled {
             let tick = Date()
-            if choice == nil || tick.timeIntervalSince(lastFind) >= refindInterval {
+            let selection = state.withLock { s -> CallWindowSelection in
+                let current = s.selection
+                if s.refindNow { s.refindNow = false; lastFind = .distantPast }
+                return current
+            }
+            if choice == nil || tick.timeIntervalSince(lastFind) >= Self.refindInterval {
                 do {
-                    choice = try await CallWindowLocator.find(titleOverride: titleOverride)
+                    var selected: CGWindowID?
+                    if case .window(let id) = selection { selected = id }
+                    let search = try await CallWindowLocator.search(titleOverride: titleOverride, selected: selected)
+                    choice = selection == .none ? nil : search.choice
+                    state.withLock {
+                        $0.candidates = search.candidates
+                        $0.automatic = search.automatic
+                        $0.reading = choice?.window.windowID
+                    }
+                    // While nothing matches, name the windows passed over and
+                    // the apps playing audio (when they change, at most 20
+                    // times a recording), so a call app's unexpected title
+                    // or a missed playing app shows up in the log.
+                    let seen = search.rejected + search.playing
+                    if choice == nil, selection != .none, seen != lastRejected, rejectedLogs < 20 {
+                        lastRejected = seen
+                        rejectedLogs += 1
+                        callLog.notice("not a call window: \(search.rejected.joined(separator: "; "), privacy: .public) · playing audio: \(search.playing.joined(separator: ", "), privacy: .public)")
+                    }
                 } catch {
                     choice = nil
                     if failures == 0 {
@@ -73,7 +143,7 @@ final class CallObserver: @unchecked Sendable {
                     }
                     failures += 1
                 }
-                if choice == nil && !reportedMissing {
+                if choice == nil && selection != .none && !reportedMissing {
                     callLog.notice("no call window found")
                     reportedMissing = true
                 } else if let found = choice, foundTitle != found.title {
@@ -98,9 +168,10 @@ final class CallObserver: @unchecked Sendable {
                         callLog.error("call window read failed: \(String(describing: error), privacy: .public)")
                     }
                     choice = nil
+                    state.withLock { $0.reading = nil }
                 }
             }
-            let wait = interval - Date().timeIntervalSince(tick)
+            let wait = Self.interval - Date().timeIntervalSince(tick)
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
         }
         callLog.notice("call window: \(written, privacy: .public) frames from \(apps.sorted().joined(separator: ","), privacy: .public), \(failures, privacy: .public) failed reads")

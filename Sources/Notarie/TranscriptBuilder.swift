@@ -81,22 +81,21 @@ enum TranscriptBuilder {
     /// `call`: what the call window showed (CallEvidence): names for the
     /// diarized voices, the other person in a 1:1 call, spelling, and
     /// caption lines no segment covers.
+    /// `names`: the names the user gave the voices (SlotResults.names);
+    /// who a segment is shown as is decided in SpeakerLabels.
     static func build(
         meta: RecordingMeta,
         micResults: [STTResult],
         systemResults: [STTResult],
         roomOnMic: Bool = false,
-        call: CallEvidence? = nil
+        call: CallEvidence? = nil,
+        names: [String: String] = [:]
     ) -> Output {
         var systemResults = systemResults
         if let fills = call?.captionFills, !fills.isEmpty, !roomOnMic {
             systemResults.append(STTResult(segments: fills, language: systemResults.first?.language ?? "en"))
         }
         let corrections = call?.corrections ?? [:]
-        // A phone voice memo or an imported file is one stream with everyone
-        // in it — "Them" would be wrong (it includes the operator), so label
-        // it neutrally.
-        let systemLabel = meta.isSingleStream ? "Speaker" : "Them"
         struct Labeled {
             let speaker: String
             let start: Float
@@ -106,17 +105,13 @@ enum TranscriptBuilder {
         }
 
         let shifts = Self.streamShifts(meta)
-        let roomVoices = roomOnMic && Self.distinctSpeakers(micResults).count >= 2
+        let labels = SpeakerLabels(meta: meta, micResults: micResults, roomOnMic: roomOnMic, call: call, names: names)
         var all: [Labeled] = []
         for result in micResults {
             for segment in result.segments {
-                var speaker = "Me"
-                if roomVoices, let id = segment.speaker?.trimmingCharacters(in: .whitespaces), !id.isEmpty {
-                    speaker = "Speaker (\(id))"
-                }
                 all.append(
                     Labeled(
-                        speaker: speaker,
+                        speaker: labels.mic(segment.speaker),
                         start: segment.start + shifts.mic,
                         end: segment.end + shifts.mic,
                         text: CallEvidenceBuilder.applyCorrections(segment.text, corrections),
@@ -125,41 +120,15 @@ enum TranscriptBuilder {
                 )
             }
         }
-        // 1:1 meetings: if exactly one attendee isn't the operator, the
-        // system stream IS that person — name them instead of "Them" (no
-        // voice-ID needed). Multi-person meetings keep "Them (A)".
-        let themName = Self.soleOtherAttendeeName(meta.attendees)
-        let voiceNames = call?.voiceNames ?? [:]
-        // The call window's roster: one other person on screen names the
-        // whole stream, like a 1:1 invite does (the invite wins).
-        let screenThem = voiceNames.isEmpty || voiceNames.keys.allSatisfy { $0.hasPrefix(CallEvidenceBuilder.captionSpeakerPrefix) }
-            ? call?.soleOther : nil
         let systemShift = shifts.system
         for result in systemResults {
             for segment in result.segments {
-                // The system stream is everyone-but-me. When the engine
-                // diarized it (cloud), label distinct remote voices "Them
-                // (A)" etc.; otherwise just "Them". Caveat: diarize speaker
-                // ids are per-API-request, so for a meeting long enough to
-                // be chunked (>15 min) the same letter across chunks isn't
-                // guaranteed to be the same person.
-                let speaker: String
-                if roomOnMic {
-                    speaker = "System audio"
-                } else if let themName, !meta.isSingleStream {
-                    speaker = themName
-                } else if let id = segment.speaker?.trimmingCharacters(in: .whitespaces), let name = voiceNames[id] {
-                    speaker = name
-                } else if let screenThem, !meta.isSingleStream {
-                    speaker = screenThem
-                } else if let id = segment.speaker?.trimmingCharacters(in: .whitespaces), !id.isEmpty {
-                    speaker = "\(systemLabel) (\(id))"
-                } else {
-                    speaker = systemLabel
-                }
+                // Caveat for the cloud engine: its speaker ids are per API
+                // request, so in a meeting long enough to be chunked
+                // (> 15 min) one letter may be different people.
                 all.append(
                     Labeled(
-                        speaker: speaker,
+                        speaker: labels.system(segment.speaker),
                         start: segment.start + systemShift,
                         end: segment.end + systemShift,
                         text: CallEvidenceBuilder.applyCorrections(segment.text, corrections),

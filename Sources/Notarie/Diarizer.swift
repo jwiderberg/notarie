@@ -35,16 +35,39 @@ struct SpeakerTurn: Sendable {
     let end: Float
 }
 
+/// One voice of one audio file.
+struct DiarizedVoice: Sendable {
+    let speaker: String   // its letter in the turns
+    let seconds: Double
+    /// Unit length; empty when the pipeline gave none.
+    let embedding: [Float]
+    /// Its longest turn, in seconds from the file start.
+    let clipStart: Double
+    let clipEnd: Double
+}
+
+struct Diarization: Sendable {
+    let turns: [SpeakerTurn]
+    let voices: [DiarizedVoice]
+
+    /// The turns to label segments with: nil for a single voice, so its
+    /// lines aren't all tagged "(A)".
+    var labels: [SpeakerTurn]? { voices.count >= 2 ? turns : nil }
+}
+
 final class Diarizer: @unchecked Sendable {
     static let shared = Diarizer()
+
+    /// Names the pipeline the embeddings come from. Change it whenever a
+    /// FluidAudio update changes the embedding model or how a voice's
+    /// embedding is made: embeddings with different names are never compared.
+    static let voiceModel = "fluidaudio-offline-community-1"
 
     private var manager: OfflineDiarizerManager?
 
     /// Diarizes `audioPath` (anything AVAudioFile reads: caf, m4a, wav…).
-    /// Returns nil when only one speaker was found — the caller then leaves
-    /// segments unlabelled rather than tagging every line "(A)".
     /// `onProgress` reports 0…1 for the segmentation pass.
-    func diarize(audioPath: String, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> [SpeakerTurn]? {
+    func diarize(audioPath: String, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> Diarization {
         let manager = try await ensureLoaded()
         let started = Date()
         let result = try await manager.process(URL(fileURLWithPath: audioPath)) { done, total in
@@ -68,7 +91,20 @@ final class Diarizer: @unchecked Sendable {
         let speech = turns.reduce(Float(0)) { $0 + max(0, $1.end - $1.start) }
         diarizeLog.notice("diarized \((audioPath as NSString).lastPathComponent, privacy: .public): \(letters.count, privacy: .public) speaker(s), \(turns.count, privacy: .public) turns, \(Int(speech), privacy: .public)s speech, \(String(format: "%.1f", elapsed), privacy: .public)s")
         Transcriber.shared.trace?("diarize: \(letters.count) speaker(s), \(turns.count) turns in \(String(format: "%.1f", elapsed))s")
-        return letters.count >= 2 ? turns : nil
+        return Diarization(turns: turns, voices: letters.map { id, letter in
+            Self.voice(letter, turns: turns.filter { $0.speaker == letter }, embedding: result.speakerDatabase?[id] ?? [])
+        }.sorted { $0.seconds > $1.seconds })
+    }
+
+    static func voice(_ speaker: String, turns: [SpeakerTurn], embedding: [Float]) -> DiarizedVoice {
+        let longest = turns.max { $0.end - $0.start < $1.end - $1.start }
+        // The pipeline's vectors aren't unit length.
+        let length = embedding.reduce(Float(0)) { $0 + $1 * $1 }.squareRoot()
+        let start = Double(longest?.start ?? 0)
+        return DiarizedVoice(
+            speaker: speaker, seconds: turns.reduce(0) { $0 + Double(max(0, $1.end - $1.start)) },
+            embedding: length.isFinite && length > 0 ? embedding.map { $0 / length } : [],
+            clipStart: start, clipEnd: min(Double(longest?.end ?? 0), start + Double(SlotResults.maxClipSeconds)))
     }
 
     private func ensureLoaded() async throws -> OfflineDiarizerManager {

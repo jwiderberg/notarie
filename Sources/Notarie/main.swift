@@ -681,6 +681,144 @@ if CommandLine.arguments.contains("--cleanup-test") {
     exit(failed ? 1 : 0)
 }
 
+// The calendars macOS Calendar has (Calendar grant: bundle, `open -n`):
+//   notarie --calendars [days]
+// Account, name and event counts over the days before and after now; no
+// event titles or guests.
+if let idx = CommandLine.arguments.firstIndex(of: "--calendars") {
+    let days = (idx + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[idx + 1]) : nil) ?? 30
+    print("calendar access: \(EventKitCalendar.describe(EventKitCalendar.authorizationStatus))")
+    for line in EventKitCalendar.overview(from: Date().addingTimeInterval(-days * 86_400), to: Date().addingTimeInterval(days * 86_400)) {
+        print(line)
+    }
+    let span = days * 86_400, owner = Config.ownerEmail()
+    func read() -> (events: [UpcomingEvent], copies: Int) {
+        EventKitCalendar.chosenMeetings(from: Date().addingTimeInterval(-span), to: Date().addingTimeInterval(span))
+    }
+    let found = read()
+    let ids = found.events.compactMap(\.calendar_event_id)
+    let guests = found.events.compactMap(\.attendees)
+    print("chosen: \(found.events.count) meetings (\(found.events.filter { $0.start > Date() }.count) ahead), \(found.copies) copies left out, \(found.events.filter { $0.conferencing != nil }.count) with a link")
+    print("with guests: \(guests.count), you among them: \(guests.filter { g in g.contains { $0.email == owner } }.count), 1:1 with a name: \(guests.filter { TranscriptBuilder.soleOtherAttendeeName($0) != nil }.count)")
+    print("ids: \(Set(ids).count) different of \(ids.count), the same on a second read: \(read().events.compactMap(\.calendar_event_id) == ids)")
+    exit(0)
+}
+
+// Calendar invitees for the newest recordings (Calendar grant: run from the
+// bundle with `open -n`, and turn suggestInvitees on):
+//   notarie --invitees [count]
+// Prints how many events and names each recording gets, never the names.
+if let idx = CommandLine.arguments.firstIndex(of: "--invitees") {
+    let count = (idx + 1 < CommandLine.arguments.count ? Int(CommandLine.arguments[idx + 1]) : nil) ?? 10
+    print("calendar access: \(EventKitCalendar.describe(EventKitCalendar.authorizationStatus)), setting: \(Config.suggestInvitees() ? "on" : "off")")
+    for slot in Outbox.listSlots(limit: count) {
+        guard let meta = try? Outbox.readMeta(from: slot.metaURL) else { continue }
+        let end = meta.ended_at ?? meta.started_at
+        let during = EventKitCalendar.invites(from: meta.started_at, to: end)
+        let matched = AppDelegate.invites(for: meta)
+        let names = SpeakerSuggestions.names(meta: meta, invites: matched, call: nil, people: [], owner: Config.ownerEmail())
+        print("\(slot.slug.prefix(15)): \(during.count) event(s) then, \(matched.count) matched with \(matched.reduce(0) { $0 + $1.attendees.count }) guest(s), \(names.count) name(s)")
+    }
+    exit(0)
+}
+
+// Voices harnesses (no TCC, no Keychain; nothing is stored):
+//   notarie --voice-check <audio file> <audio file> …
+// The voices the diarizer finds in each file and how alike they are across
+// files, then what the app would ask.
+//   notarie --voice-windows [--snapshot <dir>]
+// The Voices and Speakers windows on invented data.
+if let idx = CommandLine.arguments.firstIndex(of: "--voice-check") {
+    let paths = Array(CommandLine.arguments[(idx + 1)...])
+    guard paths.count >= 2 else {
+        FileHandle.standardError.write(Data("usage: --voice-check <audio file> <audio file> …\n".utf8))
+        exit(2)
+    }
+    Task {
+        do {
+            var data = VoiceData()
+            var names: [UUID: String] = [:]
+            for (i, path) in paths.enumerated() {
+                let found = try await Diarizer.shared.diarize(audioPath: path)
+                for voice in found.voices {
+                    print("file \(i + 1) voice \(voice.speaker): \(Int(voice.seconds))s, \(voice.embedding.count) dims\(voice.seconds < VoiceData.minSeconds ? " (too short to compare)" : "")")
+                    guard voice.seconds >= VoiceData.minSeconds else { continue }
+                    let sample = VoiceSample(
+                        slug: "\(i)", generation: UUID(), key: SpeakerKey.system(voice.speaker), title: "", startedAt: Date(),
+                        model: Diarizer.voiceModel, seconds: voice.seconds, embedding: voice.embedding, onMic: false,
+                        clipStart: voice.clipStart, clipEnd: voice.clipEnd)
+                    names[sample.id] = "\(i + 1)\(voice.speaker)"
+                    data.samples.append(sample)
+                }
+            }
+            for (i, a) in data.samples.enumerated() {
+                for b in data.samples[(i + 1)...] where a.slug != b.slug {
+                    print("\(names[a.id] ?? "")–\(names[b.id] ?? ""): " + (VoiceData.similarity(a, b).map { String(format: "%.2f", $0) } ?? "-"))
+                }
+            }
+            let asked = data.questions()
+            print("would ask: " + (asked.isEmpty ? "nothing" : asked.map { "\(names[$0.a.id] ?? "")=\(names[$0.b.id] ?? "")?" }.joined(separator: " ")))
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("voice check failed: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+    dispatchMain()
+}
+
+if CommandLine.arguments.contains("--voice-windows") {
+    let args = CommandLine.arguments
+    let snapshotDir = args.firstIndex(of: "--snapshot").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1], isDirectory: true) : nil }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("voice-windows-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let secret = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
+    let store = VoiceStore(url: dir.appendingPathComponent("voices.enc"), key: VoiceKey(get: { secret }, set: { _ in }, delete: {}))
+    try store.update { data in
+        func sample(_ title: String, _ x: Float, _ seconds: Double, _ suggested: String? = nil) -> VoiceSample {
+            let length = (1 + x * x).squareRoot()
+            return VoiceSample(slug: "demo-\(title)", generation: UUID(), key: "system:A", title: title,
+                               startedAt: Date(), model: "demo", seconds: seconds, embedding: [1 / length, x / length], onMic: false,
+                               clipStart: 0, clipEnd: 5, suggestedName: suggested)
+        }
+        let anna = sample("Weekly planning", -2, 600), again = sample("Budget review", -2.1, 300)
+        data.samples = [anna, again, sample("Product sync with a rather long meeting title that won't fit", 0.1, 900, "Robert Andersson"),
+                        sample("Design review", 0.3, 45), sample("Standup", 0.2, 130)]
+        data.assign(anna.id, name: "Anna Berg")
+        data.assign(again.id, name: "Anna Berg")
+    }
+    let voices = VoicesWindowController(store: store, canPlay: { false }, apply: { body in
+        do { try store.update(body); return true } catch { return false }
+    }, onClose: {})
+    let meta = RecordingMeta(title: "Product sync", started_at: Date(), device: "demo", client_version: "0")
+    let results = SlotResults(mic: [], system: [STTResult(segments: [
+        STTSegment(start: 0, end: 400, text: "", speaker: "A"), STTSegment(start: 400, end: 430, text: "", speaker: "B"),
+    ], language: "en")], roomOnMic: false, names: ["system:A": "Anna Berg"])
+    let speakers = SpeakersWindowController(
+        slot: Outbox.slot(forDir: dir), meta: meta, results: results, suggestions: ["Anna Berg"], events: ["Product sync"], canPlay: { false },
+        onSave: { changes, _ in print("save \(changes)"); return true }, onClose: {})
+    voices.showWindow(nil)
+    speakers.showWindow(nil)
+    Task { @MainActor in
+        guard let snapshotDir else { return }
+        try? FileManager.default.createDirectory(at: snapshotDir, withIntermediateDirectories: true)
+        try? await Task.sleep(for: .milliseconds(500))
+        for (name, window) in [("voices", voices.window), ("speakers", speakers.window)] {
+            guard let view = window?.contentView?.superview else { continue }
+            view.layoutSubtreeIfNeeded()
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: snapshotDir.appendingPathComponent("\(name).png"))
+        }
+        try? FileManager.default.removeItem(at: dir)
+        exit(0)
+    }
+    app.run()
+    exit(0)
+}
+
 // Diarization harness (no TCC needed):
 //   notarie --diarize <audio file>
 // Prints every speaker turn and the timing, for checking the diarizer on a
@@ -696,11 +834,11 @@ if let idx = CommandLine.arguments.firstIndex(of: "--diarize") {
     Task {
         do {
             let started = Date()
-            let turns = try await Diarizer.shared.diarize(audioPath: path) { f in
+            let found = try await Diarizer.shared.diarize(audioPath: path) { f in
                 FileHandle.standardError.write(Data("\rdiarizing… \(Int(f * 100))%".utf8))
             }
             FileHandle.standardError.write(Data("\n".utf8))
-            guard let turns else {
+            guard let turns = found.labels else {
                 print("one speaker (no labels would be applied); \(String(format: "%.1f", Date().timeIntervalSince(started)))s")
                 exit(0)
             }
@@ -791,8 +929,12 @@ if CommandLine.arguments.contains("--call-snapshot") {
                 rows.forEach { print($0) }
                 exit(0)
             }
-            guard let choice = try await CallWindowLocator.find(titleOverride: titleOverride) else {
-                print("no call window found"); exit(3)
+            let search = try await CallWindowLocator.search(titleOverride: titleOverride)
+            guard let choice = search.choice else {
+                print("no call window found")
+                search.rejected.forEach { print("  not a call window: \($0)") }
+                print("  playing audio: \(search.playing.joined(separator: ", "))")
+                exit(3)
             }
             print("window: \(choice.app) · \(choice.bundleID) · \"\(choice.title)\" · \(Int(choice.window.frame.width))x\(Int(choice.window.frame.height)) pt")
             if let saveDir { try FileManager.default.createDirectory(at: saveDir, withIntermediateDirectories: true) }
@@ -870,10 +1012,39 @@ if let idx = CommandLine.arguments.firstIndex(where: { $0 == "--call-test" || $0
                 let observer = CallObserver(url: framesURL, titleOverride: value(after: "--title"))
                 observer.start()
                 let t0 = Date()
+                // --pick <title>: halfway, pick the window whose title
+                // contains it (the menu's Call Window list), and at three
+                // quarters "Don't Read a Window", printing what is read.
+                let pick = value(after: "--pick")
+                var phase = 0
+                func report(_ what: String) {
+                    let s = observer.snapshot
+                    let reading = s.candidates.first(where: { $0.id == s.reading })?.label() ?? "nothing"
+                    print("\(what): \(s.selection), reading \(reading), frames \(CallFrameLog.read(framesURL).count), \(s.candidates.count) windows listed")
+                }
                 while Date().timeIntervalSince(t0) < seconds {
                     cap.checkHealth()
                     try? await Task.sleep(for: .milliseconds(200))
+                    let elapsed = Date().timeIntervalSince(t0)
+                    if let pick, phase == 0, elapsed >= seconds / 2 {
+                        phase = 1
+                        report("before pick")
+                        if let match = observer.snapshot.candidates.first(where: { $0.title.localizedCaseInsensitiveContains(pick) }) {
+                            observer.select(.window(match.id))
+                        } else {
+                            print("no listed window contains \"\(pick)\"")
+                        }
+                    } else if pick != nil, phase == 1, elapsed >= seconds / 2 + 4 {
+                        phase = 2
+                        report("after pick")
+                    } else if pick != nil, phase == 2, elapsed >= seconds * 3 / 4 {
+                        phase = 3
+                        observer.select(.none)
+                        try? await Task.sleep(for: .seconds(3))
+                        report("after none")
+                    }
                 }
+                if pick != nil { report("end") }
                 await observer.stop()
                 await cap.stop()
                 // The system file's start is the timeline here (no mic).
@@ -884,7 +1055,7 @@ if let idx = CommandLine.arguments.firstIndex(where: { $0 == "--call-test" || $0
             let start = (try JSONSerialization.jsonObject(with: Data(contentsOf: startURL))) as? [String: Double] ?? [:]
             let frames = CallFrameLog.read(framesURL)
             var results = try await Transcriber.shared.transcribe(audioPath: audioURL.path, model: model)
-            if let turns = try await Diarizer.shared.diarize(audioPath: audioURL.path) {
+            if let turns = try await Diarizer.shared.diarize(audioPath: audioURL.path).labels {
                 results = Diarizer.label(results, with: turns)
             }
             // --drop <start> <end>: remove the transcript's segments in that

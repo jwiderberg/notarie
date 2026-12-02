@@ -125,7 +125,7 @@ note "  ~/Library/Application Support/FluidAudio/Models              (speaker mo
 
 # ---------------------------------------------------------------- 3. keychain
 step "3/5 Keychain items (service '$BUNDLE_ID')"
-for account in OPENAI_API_KEY; do
+for account in OPENAI_API_KEY VOICES_KEY; do
     if security find-generic-password -s "$BUNDLE_ID" -a "$account" >/dev/null 2>&1; then
         if ask "Delete the Keychain item $account? [y/N]"; then
             run security delete-generic-password -s "$BUNDLE_ID" -a "$account"

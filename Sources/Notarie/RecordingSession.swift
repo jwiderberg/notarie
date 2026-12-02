@@ -51,6 +51,9 @@ final class RecordingSession {
 
     var isRunning: Bool { slot != nil }
 
+    /// The call-window reader of this recording, when the setting is on.
+    var callWindowObserver: CallObserver? { callObserver }
+
     /// Live mic peak amplitude since last query (0.0 — 1.0). Used by the
     /// menubar level meter to confirm input is actually flowing. Returns
     /// 0 when no recording is in progress.

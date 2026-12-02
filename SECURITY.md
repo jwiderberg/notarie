@@ -85,6 +85,24 @@ fixed.
   whatever someone shared). That text is stored in the recording's
   `call.jsonl` on your Mac and used to name the speakers; it is never sent
   anywhere and goes when the recording's folder is pruned.
+- Each transcription's segments, voices and the names you give them are
+  kept in the recording's `results.json` (mode 0600), which is never sent
+  anywhere. It holds the same text as the transcript.
+- Voiceprints are made only with "Ask about voices across recordings" on
+  (off by default), only for recordings transcribed on this Mac, and only for voices with at least 15 seconds of
+  speech. They are kept in `voices.enc` in the app's Application Support
+  folder: AES-256-GCM, with a random key in the login keychain, mode 0600,
+  excluded from backups. The file also holds the names, the links and
+  answers, and each recording's title and time. Voiceprints are never
+  logged, put in transcripts or sent anywhere. If the file can't be
+  decrypted, the app reports it and never replaces it. "Forget" deletes a
+  person's voiceprints and "Forget All Voices" deletes the file and its key;
+  names already in transcripts stay. The encryption doesn't protect against
+  malware that can get the app's key out of the keychain.
+- With "Suggest names from macOS Calendar" on (off by default), opening a
+  recording's Speakers window reads the calendar events at the time of that
+  recording and lists their guests. What it reads is not stored, logged or
+  sent; only a name you pick and save ends up in the transcript.
 - It does not run shell commands or load plug-ins, and the build refuses to
   link a prebuilt native text-processing library that an earlier dependency
   version shipped (`scripts/make-app.sh` checks for it).

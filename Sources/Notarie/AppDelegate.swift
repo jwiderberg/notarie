@@ -28,12 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Hidden mode: a click on the red dot hides the counter and level bars
     // (and shows them again), for screen sharing. Kept until the app quits.
     private var counterHidden = false
-    // While recording the status item has no menu of its own, so a plain
-    // click can toggle hidden mode; this is the menu Option/Control-click
-    // opens.
-    private var recordingMenu: NSMenu?
     // ⌃⌥⌘R: start a recording named after the time, or stop the current one.
     private var quickRecordHotKey: GlobalHotKey?
+    private var speakersWindow: SpeakersWindowController?
+    private var voicesWindow: VoicesWindowController?
 
     // Calendar prompt loop. Polls the calendar (EventKit) for soon-to-start
     // meetings and offers to record them. promptedEventIDs keeps us from re-prompting
@@ -197,9 +195,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // transcript yet, and pruning must see it as the finished slot it
         // is about to become, not as stale audio.
         Outbox.removeCompressionTemporaryFiles()
+        finishInterruptedWrites()
+        if VoiceStore.shared.exists { writePendingNames(alerting: false) }
         let recoveredSlugs = recoverInterruptedRecordings()
         resumeUntranscribedRecordings(excluding: recoveredSlugs)
         Outbox.pruneOldRecordings(keepDays: Config.recordingsKeepDays())
+        pruneVoices()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -545,6 +546,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     keyEquivalent: "s"
                 )
             )
+            if let observer = session.callWindowObserver {
+                menu.addItem(makeCallWindowMenuItem(observer.snapshot))
+            }
         } else {
             menu.addItem(
                 NSMenuItem(
@@ -563,6 +567,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(quick)
             if let recordings = makeRecordingsMenuItem() {
                 menu.addItem(recordings)
+            }
+            if let voices = makeVoicesMenuItem() {
+                menu.addItem(voices)
             }
             menu.addItem(
                 NSMenuItem(
@@ -638,13 +645,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if session.isRunning {
             // No menu on the item: the click comes to statusItemClicked.
             statusItem.menu = nil
-            recordingMenu = menu
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         } else {
             statusItem.menu = menu
-            recordingMenu = nil
             button.action = nil
             button.toolTip = Self.appName
         }
@@ -706,6 +711,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return main
     }
 
+    /// "Call Window ▸" while recording with the call window read: the
+    /// window being read in the title, then Automatic (with what it found),
+    /// the open windows (recognised call windows first, at most 20) and
+    /// Don't Read a Window. Tags: -1 automatic, -2 none, else the window id.
+    private func makeCallWindowMenuItem(_ state: CallObserver.State) -> NSMenuItem {
+        let reading = state.candidates.first(where: { $0.id == state.reading })
+        let title: String
+        switch state.selection {
+        case .none: title = "Call Window: not read"
+        default: title = "Call Window: \(reading?.label(limit: 40) ?? "none found")"
+        }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        let automaticFound = state.candidates.first(where: { $0.id == state.automatic })
+        let automatic = NSMenuItem(title: "Automatic (\(automaticFound?.label(limit: 50) ?? "nothing found"))",
+                                   action: #selector(selectCallWindow(_:)), keyEquivalent: "")
+        automatic.tag = -1
+        automatic.state = state.selection == .automatic ? .on : .off
+        sub.addItem(automatic)
+        sub.addItem(NSMenuItem.separator())
+        for candidate in state.candidates.prefix(20) {
+            let row = NSMenuItem(title: candidate.label() + (candidate.playing ? " 🔊" : ""),
+                                 action: #selector(selectCallWindow(_:)), keyEquivalent: "")
+            row.tag = Int(candidate.id)
+            row.state = state.selection == .window(candidate.id) ? .on : .off
+            row.target = self
+            sub.addItem(row)
+        }
+        if state.candidates.isEmpty {
+            let empty = NSMenuItem(title: "No windows seen yet", action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            sub.addItem(empty)
+        }
+        sub.addItem(NSMenuItem.separator())
+        let none = NSMenuItem(title: "Don't Read a Window", action: #selector(selectCallWindow(_:)), keyEquivalent: "")
+        none.tag = -2
+        none.state = state.selection == .none ? .on : .off
+        sub.addItem(none)
+        for row in sub.items where row.action != nil { row.target = self }
+        item.submenu = sub
+        return item
+    }
+
+    @objc private func selectCallWindow(_ sender: NSMenuItem) {
+        guard let observer = session.callWindowObserver else { return }
+        switch sender.tag {
+        case -1: observer.select(.automatic)
+        case -2: observer.select(.none)
+        default: observer.select(.window(CGWindowID(sender.tag)))
+        }
+    }
+
     /// A click on the status item while recording. Plain click: hidden mode
     /// on/off. Option- or Control-click (or a secondary click): the menu.
     @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
@@ -715,7 +772,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isRightClick: event?.type == .rightMouseUp,
             option: flags.contains(.option), control: flags.contains(.control)
         ) {
-            let menu = recordingMenu ?? makeMenu()
+            // Built afresh: the Call Window list changes during a call.
+            let menu = makeMenu()
             // Attach the menu only for this click; performClick shows it
             // and returns when it closes.
             statusItem.menu = menu
@@ -933,6 +991,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // cause of a fully-silent capture.
         guard confirmMicInputOrCancel() else { return }
         do {
+            // A clip still playing would be recorded.
+            speakersWindow?.stopClip()
+            voicesWindow?.stopClip()
             try await session.start(title: title, calendar: tag)
             isAutoStopping = false
             micStallAlerted = false
@@ -1177,11 +1238,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // TranscriptionJob). Progress arrives as a whole-job 0…1
             // fraction; forward it to the menu header.
             try await TranscriptionJob.run(
-                slot: slot, model: model,
+                slot: slot, model: model, voices: .shared,
                 onProgress: { [weak self] f in
                     Task { @MainActor in self?.setTranscribeProgress(f) }
                 }
             )
+            voicesWindow?.refresh()
             // A fresh pending payload now exists — refresh the badge count.
             invalidatePendingDeliveryCache()
 
@@ -1436,6 +1498,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             item.representedObject = slot.transcriptURL.path
             menu.addItem(item)
+            // Transcripts from before results.json have nothing to rebuild from.
+            let canName = fm.fileExists(atPath: SlotResults.url(in: slot).path)
+            let speakers = NSMenuItem(title: canName ? "Speakers…" : "Speakers… (re-transcribe first)",
+                                      action: canName ? #selector(showSpeakers(_:)) : nil, keyEquivalent: "")
+            speakers.target = self
+            speakers.representedObject = slot.slug
+            menu.addItem(speakers)
         }
 
         menu.addItem(.separator())
@@ -1519,6 +1588,193 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startTranscription(slot: slot, title: title, model: req.model)
     }
 
+    // MARK: Speakers and voices
+
+    @objc private func showSpeakers(_ sender: NSMenuItem) {
+        guard let slug = sender.representedObject as? String else { return }
+        let slot = Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(slug, isDirectory: true))
+        do {
+            guard let results = try SlotResults.read(slot) else { throw TranscriptionJob.JobError.noResults(slug) }
+            let meta = try Outbox.readMeta(from: slot.metaURL)
+            // Names to pick from; without the stored voices they're typed.
+            let people = VoiceStore.shared.exists ? (try? VoiceStore.shared.read().people.compactMap(\.name)) ?? [] : []
+            let invites = Self.invites(for: meta)
+            speakersWindow?.close()
+            let controller = SpeakersWindowController(
+                slot: slot, meta: meta, results: results,
+                suggestions: SpeakerSuggestions.names(meta: meta, invites: invites, call: results.call,
+                                                      people: people, owner: Config.ownerEmail()),
+                events: invites.map { Outbox.normalizeTitle($0.title) },
+                canPlay: { [weak self] in self?.session.isRunning == false },
+                onSave: { [weak self] changes, generation in
+                    self?.saveSpeakers(slot: slot, changes: changes, generation: generation) ?? true
+                },
+                onClose: { [weak self] in self?.speakersWindow = nil }
+            )
+            speakersWindow = controller
+            controller.showWindow(nil)
+            controller.window?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } catch {
+            presentError("Couldn't open the speakers.", error: error)
+        }
+    }
+
+    /// The macOS Calendar events a recording was made in; none unless the
+    /// setting is on and access is granted.
+    static func invites(for meta: RecordingMeta) -> [CalendarInvite] {
+        guard Config.suggestInvitees() else { return [] }
+        let end = meta.ended_at ?? meta.started_at
+        return InviteLookup.match(EventKitCalendar.invites(from: meta.started_at, to: end),
+                                  title: meta.title, start: meta.started_at, end: end)
+    }
+
+    /// Names typed for one recording: its transcript, then the stored
+    /// voices, which may carry a name on to linked recordings.
+    private func saveSpeakers(slot: OutboxSlot, changes: [String: String?], generation: UUID) -> Bool {
+        do {
+            let renamed = try TranscriptionJob.rename(slot: slot, changes: changes, generation: generation)
+            // Not renamed: the names were already these, or it is another
+            // transcription now.
+            guard try renamed || SlotResults.read(slot)?.generation == generation else {
+                let alert = NSAlert()
+                alert.messageText = "The speakers weren't saved."
+                alert.informativeText = "This recording was transcribed again while the window was open, so its speakers may have changed. Close the window and open Speakers again."
+                alert.runModal()
+                return false
+            }
+        } catch {
+            presentError("Couldn't rename the speakers.", error: error)
+            return false
+        }
+        deliverRenamed([slot.slug])
+        if VoiceStore.shared.exists {
+            applyToVoices { data in
+                for (key, name) in changes {
+                    guard let sample = data.samples.first(where: {
+                        $0.slug == slot.slug && $0.generation == generation && $0.key == key
+                    }) else { continue }
+                    data.assign(sample.id, name: name)
+                }
+            }
+        }
+        voicesWindow?.refresh()
+        return true
+    }
+
+    private func makeVoicesMenuItem() -> NSMenuItem? {
+        guard Config.recognizeVoices() || VoiceStore.shared.exists else { return nil }
+        // Nothing stored, or stored voices that can't be opened: no count;
+        // the window says what is wrong.
+        let count = VoiceStore.shared.exists && Config.recognizeVoices() ? (try? VoiceStore.shared.questions().count) ?? 0 : 0
+        return NSMenuItem(title: count > 0 ? "Voices… (\(count) to check)" : "Voices…", action: #selector(showVoices), keyEquivalent: "")
+    }
+
+    @objc private func showVoices() {
+        let controller = voicesWindow ?? VoicesWindowController(
+            store: .shared,
+            canPlay: { [weak self] in self?.session.isRunning == false },
+            apply: { [weak self] body in self?.applyToVoices(body) ?? false },
+            onClose: { [weak self] in self?.voicesWindow = nil }
+        )
+        voicesWindow = controller
+        controller.refresh()
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Changes the stored voices, then every transcript in which that
+    /// changes a name. false when the voices couldn't be saved (then no
+    /// transcript changes either).
+    @discardableResult
+    private func applyToVoices(_ body: @escaping @Sendable (inout VoiceData) -> Void) -> Bool {
+        do {
+            try VoiceStore.shared.update { $0.changeNames(body) }
+        } catch {
+            presentError("Couldn't save the voices.", error: error)
+            return false
+        }
+        writePendingNames(alerting: true)
+        return true
+    }
+
+    /// Writes the queued names to their transcripts. One that fails stays
+    /// queued, for the next change or launch.
+    private func writePendingNames(alerting: Bool) {
+        struct Transcription: Hashable { let slug: String; let generation: UUID }
+        var renamed: [String] = []
+        do {
+            let pending = try VoiceStore.shared.read().pending
+            var failure: (any Error)?
+            var done: [VoiceData.PendingName] = []
+            let groups = Dictionary(grouping: pending) { Transcription(slug: $0.target.slug, generation: $0.target.generation) }
+            for (transcription, names) in groups {
+                let slot = Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(transcription.slug, isDirectory: true))
+                do {
+                    // A pruned recording has no transcript here to change;
+                    // after a re-transcription the names follow the voices
+                    // that are still there.
+                    if FileManager.default.fileExists(atPath: SlotResults.url(in: slot).path) {
+                        var changes: [String: String?] = [:]
+                        for name in names { changes.updateValue(name.name, forKey: name.target.key) }
+                        if try TranscriptionJob.rename(slot: slot, changes: changes, generation: transcription.generation,
+                                                       followingCarried: true) {
+                            renamed.append(transcription.slug)
+                        }
+                    }
+                    done += names
+                } catch {
+                    appLog.error("renaming speakers in \(transcription.slug, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                    failure = error
+                }
+            }
+            let written = done
+            try VoiceStore.shared.update { data in data.pending.removeAll { written.contains($0) } }
+            if let failure { throw failure }
+        } catch {
+            appLog.error("not every speaker name was written: \(String(describing: error), privacy: .public)")
+            if alerting { presentError("Some transcripts couldn't be updated with the name. The app tries again after the next change and at the next launch.", error: error) }
+        }
+        deliverRenamed(renamed)
+    }
+
+    /// At launch, before anything is recovered, pruned or delivered, and
+    /// on every delivery tick.
+    private func finishInterruptedWrites() {
+        for slot in Outbox.listSlots() where (try? Outbox.readMeta(from: slot.metaURL))?.pending_revision != nil {
+            do {
+                try TranscriptionJob.finishInterruptedWrite(slot: slot)
+                appLog.notice("\(slot.slug, privacy: .public): finished an interrupted transcript write")
+            } catch {
+                appLog.error("\(slot.slug, privacy: .public): couldn't finish an interrupted transcript write: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    private func deliverRenamed(_ slugs: [String]) {
+        guard !slugs.isEmpty else { return }
+        invalidatePendingDeliveryCache()
+        Task { @MainActor in
+            for slug in slugs {
+                await deliverPending(slot: Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(slug, isDirectory: true)))
+            }
+            refreshStatusItem()
+        }
+    }
+
+    /// At launch, after old audio is pruned: voices nobody named go with it.
+    private func pruneVoices() {
+        guard VoiceStore.shared.exists else { return }
+        do {
+            try VoiceStore.shared.update {
+                $0.prune { Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent($0, isDirectory: true)).hasAudio }
+            }
+        } catch {
+            appLog.error("pruning voices failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
     // MARK: Delivery
 
     /// One attempt for every pending, due sink (SinkDispatcher).
@@ -1568,6 +1824,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func tickDeliveryRetry() {
+        finishInterruptedWrites()
         let slots = SinkDispatcher.pendingSlots()
         guard !slots.isEmpty else { return }
         Task { @MainActor in

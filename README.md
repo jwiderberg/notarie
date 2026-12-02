@@ -1,8 +1,8 @@
 # Notarie
 
 Notarie is a Mac menubar app that records your meetings, transcribes them on
-the Mac itself, and drops the result as a Markdown file into a folder you
-pick.
+the Mac itself, works out who said what, and drops the result as a Markdown
+file into a folder you pick.
 
 ## Getting started
 
@@ -70,6 +70,36 @@ Settings as described above and try again.
 
 Always tell people in the meeting that you're recording it. It's just good
 manners and in many places the law requires their consent.
+
+## Who said what
+
+A transcript is only half useful if it says "Them" for everyone, so Notarie
+puts names on the voices, and everything it needs for that happens on the
+Mac.
+
+Your microphone and the call's audio are recorded separately, so your own
+words are always "Me". The other side is split by voice with an on-device
+diarization model into "Them (A)", "Them (B)" and so on. Those letters then
+get names from whatever is at hand:
+
+- The calendar. In a 1:1 the other guest's name is used straight away, and
+  for a bigger meeting the guests are offered as names to pick.
+- The call window, if you turn on "Read the call window for names". Notarie
+  reads the names on the Zoom, Teams or Meet tiles, who is highlighted while
+  speaking and the live captions, and matches them to the voices.
+- You. Recordings › the recording › Speakers… plays a clip of each voice
+  next to a name field with suggestions. Saving rewrites the transcript
+  without transcribing it again, and delivers it again.
+- Earlier recordings, if you turn on "Ask about voices across recordings".
+  Notarie keeps an encrypted voiceprint for each voice and, when a new one
+  sounds like someone you have heard before, asks under Voices… whether they
+  are the same person, with a clip of each. Answer Same and the name you gave
+  before carries over; answer Different and it won't ask about that pair
+  again.
+
+Nothing is named on a guess. A name comes from the calendar, the screen or
+your own answer, and the voiceprints never leave the Mac. How each part works
+is under How it works, and what is stored is under Privacy.
 
 ## Background
 
@@ -146,7 +176,33 @@ when organising and gives LLMs useful context.
   spelled the way the screen spells them, and a caption line the
   transcription missed is added, marked `[captions]`. It needs the Screen
   Recording permission. Only the text is kept, on your Mac; the screenshots
-  are thrown away as soon as they are read.
+  are thrown away as soon as they are read. The meeting window is picked
+  automatically; to read another one, Option-click the menu bar item while
+  recording and choose it under Call Window.
+- To give "Them (A)" a name, open the menu › Recordings › the recording ›
+  Speakers…. Each voice has a clip to play and a name field. Its list
+  offers the calendar invite's attendees (when the recording is linked to
+  an event), the people the call window showed and people you named before;
+  you choose who is who. With "Suggest names from macOS Calendar" on
+  (Settings › Calendar, `SUGGEST_INVITEES`, off by default), it also offers
+  the guests of the events in the Mac's Calendar app at the time of the
+  recording, linked or not; those are only shown, never stored or sent.
+  Saving rewrites
+  the transcript from the kept segments (`results.json` in the recording's
+  folder), without transcribing again, and delivers it again. A
+  re-transcription keeps the name of a voice that speaks at the same times.
+  A transcript made before this existed has to be re-transcribed first.
+- Under Settings › Calendar you choose which of the Mac's calendars Notarie
+  reads (all of them until you choose). A meeting in two of them counts
+  once, and ones you declined are left out.
+- With "Ask about voices across recordings" on (Settings › Transcription,
+  `RECOGNIZE_VOICES`, off by default), the app compares the voices of
+  different recordings and asks, under the menu's Voices…, whether two of
+  them are the same person: Same, Different or Not Sure, with a clip of
+  each. Two voices can be linked before either has a name; naming one names
+  both, in their transcripts too. Nothing is linked or named without your
+  answer, and "Different" is remembered. It keeps a voiceprint of each
+  speaker with at least 15 seconds of speech, so read Privacy first.
 - When the call plays on the Mac's speakers, your microphone hears the other
   side too. Before transcribing, the recorder removes their voice from your
   track with WebRTC's echo canceller (the one in Chrome and Meet), using the
@@ -162,7 +218,7 @@ when organising and gives LLMs useful context.
   transcribe in the cloud.
 - A calendar prompt a few minutes before any meeting that has an online
   meeting link. It uses Apple's EventKit, so whatever calendar accounts the
-  Mac already has will work. Off until you turn it on.
+  Mac already has will work. Off until you turn it on; see Calendars below.
 - Import of iPhone Voice Memos synced through iCloud. The list updates as
   memos arrive. The Mac only receives them while Voice Memos is running, so
   the import window's "Sync from iCloud" button opens it in the background.
@@ -176,6 +232,65 @@ when organising and gives LLMs useful context.
   (or Control-click) opens the menu. ⌃⌥⌘R from any app starts a recording
   named after the date and time ("Recording 2026-11-17 13:05") and stops it
   again.
+
+## Calendars
+
+Notarie reads the calendars macOS already has, through Apple's EventKit. It
+never signs in to Google, Microsoft or anyone else and never asks for an
+account password. If a meeting shows up in the Calendar app, Notarie can see
+it. Neither the Calendar app nor Outlook has to be open.
+
+To get an account's calendar onto the Mac, open System Settings › Internet
+Accounts › Add Account, sign in and leave Calendars switched on for it:
+
+- Gmail and Google Workspace: Google.
+- Microsoft 365 and Exchange (work or school), and personal Outlook.com or
+  Hotmail accounts: Microsoft Exchange.
+- Yahoo: Yahoo!.
+- iCloud: your Apple Account at the top of System Settings, under iCloud ›
+  Calendars.
+- Any other provider that offers CalDAV (Fastmail, Nextcloud and so on):
+  Add Other Account › CalDAV account. Calendars you subscribed to by URL
+  appear too, but they rarely carry guests or meeting links.
+
+The Outlook app for Mac keeps its own copy of your calendar and doesn't share
+it with other apps, so having Outlook installed is not enough; add the same
+account under Internet Accounts as well. Some organisations block Apple's
+Internet Accounts from connecting to Exchange or need to approve it first. If
+a work account won't add, or adds but shows no calendar, that's a setting for
+your IT department and nothing Notarie can work around.
+
+Then, in Notarie's Settings › Calendar:
+
+1. Choose macOS Calendar as the source and press Grant Calendar Access.
+2. Tick the calendars that hold your meetings. Until you tick any, every
+   calendar is read, including birthdays, holidays and shared family
+   calendars, which then crowd the meeting picker. When one account already
+   copies another (an Exchange calendar that mirrors your Gmail, say), leave
+   the copy unticked. A meeting found in two ticked calendars counts once
+   anyway, with the fuller guest list.
+
+What it does with the events:
+
+- About five minutes before a meeting with a Zoom, Google Meet or Microsoft
+  Teams link (in the event's URL, location or notes), it asks whether to
+  record. Other events can still be picked when you start a recording from
+  the menu.
+- A recording started from an event gets its title, and its guests are used
+  to name the other person in a 1:1 and to offer names in Speakers…. Rooms
+  and mailing lists don't count as guests. Set your own address with
+  `--settings set ownerEmail you@example.com` if you are invited at an
+  address other than your calendar account's.
+- Meetings you declined are left out. All-day events and cancelled ones are
+  ignored.
+- The calendar is read on the Mac and nothing from it is sent anywhere. What
+  goes into the Markdown file is in Privacy below.
+
+If a meeting is missing, check that it appears in the Calendar app and that
+its calendar is ticked. `notarie --calendars 30`, run from the app bundle
+with `open -W -n -g … --args --calendars 30` (it needs the Calendars grant),
+lists every calendar, marks the ones read and counts the meetings of the
+last and next 30 days with guests and links, without showing their titles.
 
 ## Requirements
 
@@ -400,6 +515,16 @@ Face.
   data. The transcript's frontmatter carries the event's identifier and
   link, and in a 1:1 the other attendee's name labels their side of the
   conversation.
+- "Ask about voices across recordings" is off by default and asks for
+  confirmation in Settings when you turn it on. While it is on, the app
+  stores a voiceprint of each speaker it separates on this Mac, named or
+  not. Voiceprints are biometric data; in many places, above all for work
+  calls, you need the explicit consent of everyone recorded, and keeping
+  them on your Mac doesn't replace it. They are encrypted, left out of
+  backups and never put in a transcript or sent anywhere. Voices you haven't
+  named are deleted at the next launch after their recording's audio is
+  gone; named ones stay until you choose Forget in the Voices window.
+  Turning the setting off stops new ones and keeps the stored ones.
 - Recording other people may be regulated where you live. Tell participants
   when the law, or ordinary manners, calls for it.
 
@@ -492,3 +617,10 @@ MIT. See `LICENSE`. The echo canceller in `Sources/CWebRTCAEC/upstream` is
 WebRTC's (BSD-3-Clause with a patent grant) with parts of abseil-cpp
 (Apache-2.0); their licences are in that folder and in the app bundle under
 `Contents/Resources/Licences`.
+
+Speakers are told apart with pyannote's
+[speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
+models, converted to Core ML by
+[FluidInference](https://huggingface.co/FluidInference/speaker-diarization-coreml)
+and licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+They are downloaded on first use, not shipped with the app.

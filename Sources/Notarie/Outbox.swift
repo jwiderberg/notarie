@@ -117,6 +117,14 @@ struct RecordingMeta: Codable, Sendable {
     // the current generation. nil on slots from before the field existed (no
     // check). Recorder-local.
     var transcript_written_at: Date?
+    // Which write of the transcript and artifacts this is: new with every
+    // transcription and every speaker rename. A delivery counts only for the
+    // revision it was made from. `pending_revision` is set before a write
+    // changes any file and cleared by its last step, so a launch can finish
+    // an interrupted one (TranscriptionJob.finishInterruptedWrite).
+    // Recorder-local.
+    var transcript_revision: UUID?
+    var pending_revision: UUID?
     // Legacy delivery state of the upload sink that predates `deliveries`:
     // delivered when uploaded_at is set, pending otherwise; the attempt
     // counter and timestamp persist its retry backoff across launches. Kept
@@ -488,7 +496,9 @@ enum Outbox {
         let sinks = SinkDispatcher.activeSinks()
         for slot in listSlots() {
             guard let meta = try? readMeta(from: slot.metaURL),
-                  addedToOutbox(slot, meta: meta) < cutoff else { continue }
+                  addedToOutbox(slot, meta: meta) < cutoff,
+                  // Its delivery state is about the previous transcript.
+                  meta.pending_revision == nil else { continue }
             let hasTranscript = fm.fileExists(atPath: slot.transcriptURL.path)
             switch pruneAction(meta: meta, hasTranscript: hasTranscript, activeSinks: sinks) {
             case .keep:

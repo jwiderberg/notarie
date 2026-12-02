@@ -233,6 +233,10 @@ enum SettingsUI {
     }
 }
 
+private final class FlippedListView: NSView {
+    override var isFlipped: Bool { true }
+}
+
 /// Two-column form: right-aligned labels, controls with notes under them.
 @MainActor
 private final class FormGrid {
@@ -307,6 +311,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let marginField = SettingsUI.numberField()
     private let marginMessage = SettingsUI.messageLabel()
     private let diarizeCheckbox = NSButton(checkboxWithTitle: "Separate the other speakers (local diarizer)", target: nil, action: nil)
+    private let voicesCheckbox = NSButton(checkboxWithTitle: "Ask about voices across recordings", target: nil, action: nil)
     private let callWindowCheckbox = NSButton(checkboxWithTitle: "Read the call window for names", target: nil, action: nil)
     private let detailsCheckbox = NSButton(checkboxWithTitle: "Full meeting details: attendees, location and invite notes", target: nil, action: nil)
     private let echoCheckbox = NSButton(checkboxWithTitle: "Remove the other side's voice from my track (calls on speakers)", target: nil, action: nil)
@@ -326,6 +331,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     // Calendar
     private let calendarSourcePopup = NSPopUpButton()
+    private let calendarList = SettingsUI.vstack([], spacing: 4)
+    private var calendarListRefs: [CalendarRef] = []
+    private var calendarListViews: [NSView] = []
+    private let inviteesCheckbox = NSButton(checkboxWithTitle: "Suggest names from macOS Calendar", target: nil, action: nil)
     private let calendarStatusLabel = NSTextField(labelWithString: "")
     private let calendarGrantButton = NSButton(title: "Grant Calendar Access…", target: nil, action: nil)
     private let calendarMessage = SettingsUI.messageLabel()
@@ -614,6 +623,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         form.row("Speakers:", diarizeCheckbox)
         callWindowCheckbox.target = self
         callWindowCheckbox.action = #selector(callWindowToggled)
+        voicesCheckbox.target = self
+        voicesCheckbox.action = #selector(voicesToggled)
+        form.row(nil, voicesCheckbox)
+        form.under(SettingsUI.note("Asks whether voices in two recordings are the same person (menu › Voices…). Keeps an encrypted voiceprint of each speaker on this Mac."))
         form.row(nil, callWindowCheckbox)
         form.under(SettingsUI.note("Reads the Zoom, Teams or Meet window every 2 seconds while recording: the names on the tiles, who is highlighted as speaking, and live captions. Needs Screen Recording. Only the text is kept, on this Mac."))
         echoCheckbox.target = self
@@ -666,6 +679,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         marginField.stringValue = String(format: "%g", Config.sttLanguageMargin())
         SettingsUI.show(marginMessage, info: SettingsUI.overrideNote(for: .sttLanguageMargin))
         diarizeCheckbox.state = Config.diarizationEnabled() ? .on : .off
+        voicesCheckbox.state = Config.recognizeVoices() ? .on : .off
         callWindowCheckbox.state = Config.readCallWindow() ? .on : .off
         echoCheckbox.state = Config.echoCancellationEnabled() ? .on : .off
         voiceMemoPopup.selectItem(at: Config.voiceMemoUsesAppleTranscript() ? 1 : 0)
@@ -771,6 +785,30 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     @objc private func diarizeToggled() {
         Settings.shared.set(Setting.diarizeEnabled, diarizeCheckbox.state == .on)
+    }
+
+    @objc private func voicesToggled() {
+        if voicesCheckbox.state == .on, !confirmVoices() {
+            voicesCheckbox.state = .off
+            return
+        }
+        Settings.shared.set(Setting.recognizeVoices, voicesCheckbox.state == .on)
+    }
+
+    private func confirmVoices() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Keep voiceprints of the people you record?"
+        alert.informativeText = """
+        From now on, \(SettingsUI.appName) stores a voiceprint of the speakers it separates in each recording it transcribes on this Mac, including people you haven't named. It uses them only to ask you which voices are the same person. Nobody is named automatically.
+
+        Voiceprints are encrypted and stay on this Mac: they are not added to transcripts, uploaded or backed up. Unnamed ones are removed when the app deletes the recording's audio after the retention period; named ones stay until you choose Forget in the Voices window. Turning this off stops new ones but keeps those already stored. Local-only recordings are left out.
+
+        Voiceprints are biometric data. In many places, especially for work calls, you need the explicit consent of everyone recorded. Turn this on only if you have it.
+        """
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Keep Voiceprints")
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     @objc private func callWindowToggled() {
@@ -995,6 +1033,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         form.under(SettingsUI.note("A few minutes before a meeting with a Zoom, Meet or Teams link, \(SettingsUI.appName) offers to record it and names the transcript after the event."))
         form.gap()
 
+        inviteesCheckbox.target = self
+        inviteesCheckbox.action = #selector(inviteesToggled)
+        form.row("Speakers:", inviteesCheckbox)
+        form.under(SettingsUI.note("The Speakers window offers the guests of the calendar events during the recording. It only looks; nothing is stored or sent, and recordings aren't linked to these events."))
+        form.gap()
+
         calendarGrantButton.target = self
         calendarGrantButton.action = #selector(grantCalendarAccess)
         let accessLabel = NSTextField(labelWithString: "Access:")
@@ -1002,6 +1046,31 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         form.grid.addRow(with: [accessLabel, accessRow])
         let eventKitNote = SettingsUI.note("macOS Calendar reads the accounts set up in the Calendar app (iCloud, Google, Exchange, CalDAV) — add or remove them in Calendar › Settings › Accounts. Nothing leaves this Mac.")
         form.under(eventKitNote)
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
+        let page = FlippedListView()
+        page.translatesAutoresizingMaskIntoConstraints = false
+        calendarList.translatesAutoresizingMaskIntoConstraints = false
+        page.addSubview(calendarList)
+        scroll.documentView = page
+        NSLayoutConstraint.activate([
+            scroll.widthAnchor.constraint(equalToConstant: SettingsUI.controlColumnWidth),
+            scroll.heightAnchor.constraint(equalToConstant: 170),
+            calendarList.topAnchor.constraint(equalTo: page.topAnchor, constant: 8),
+            calendarList.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 8),
+            calendarList.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -8),
+            calendarList.bottomAnchor.constraint(equalTo: page.bottomAnchor, constant: -8),
+            page.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            page.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+        ])
+        let listLabel = NSTextField(labelWithString: "Calendars:")
+        form.grid.addRow(with: [listLabel, scroll]).rowAlignment = .none
+        form.grid.cell(for: listLabel)?.yPlacement = .top
+        let listNote = SettingsUI.note("Only the ticked calendars are read. A meeting in two of them counts once.")
+        form.under(listNote)
+        calendarListViews = [listLabel, scroll, listNote]
         eventKitViews = [accessLabel, accessRow, eventKitNote]
         form.under(calendarMessage)
         return form.grid
@@ -1017,7 +1086,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         if let index = calendarSourcePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == current.rawValue }) {
             calendarSourcePopup.selectItem(at: index)
         }
-        eventKitViews.forEach { SettingsUI.setHidden($0, current != .eventkit) }
+        inviteesCheckbox.state = Config.suggestInvitees() ? .on : .off
+        let usesMacCalendar = current == .eventkit || Config.suggestInvitees()
+        eventKitViews.forEach { SettingsUI.setHidden($0, !usesMacCalendar) }
         refreshCalendarStatus()
     }
 
@@ -1028,6 +1099,58 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         let determined = EventKitCalendar.authorizationStatus != .notDetermined
         calendarGrantButton.title = determined ? "Open System Settings…" : "Grant Calendar Access…"
         calendarGrantButton.isHidden = EventKitCalendar.isAuthorized
+        reloadCalendarList()
+    }
+
+    /// The list is rebuilt only when the calendars change: this runs on a
+    /// timer too, and a rebuild would scroll it back to the top.
+    private func reloadCalendarList() {
+        let used = Settings.shared.calendarSource == .eventkit || Config.suggestInvitees()
+        let available = used ? EventKitCalendar.calendars() : []
+        calendarListViews.forEach { SettingsUI.setHidden($0, available.isEmpty) }
+        let chosen = Config.macCalendars()
+        let ticked = Set((chosen.isEmpty ? available : CalendarRef.resolve(chosen, in: available)).map(\.id))
+        if available != calendarListRefs {
+            calendarListRefs = available
+            calendarList.arrangedSubviews.forEach { $0.removeFromSuperview() }
+            for (i, ref) in available.enumerated() {
+                let box = NSButton(checkboxWithTitle: ref.account.isEmpty ? ref.name : "\(ref.name) (\(ref.account))",
+                                   target: self, action: #selector(calendarTicked(_:)))
+                box.tag = i
+                calendarList.addArrangedSubview(box)
+            }
+        }
+        for case let box as NSButton in calendarList.arrangedSubviews {
+            box.state = ticked.contains(calendarListRefs[box.tag].id) ? .on : .off
+        }
+        if !available.isEmpty, !chosen.isEmpty, ticked.isEmpty {
+            SettingsUI.show(calendarMessage, error: "None of the chosen calendars is in macOS Calendar any more, so no meetings are read. Tick the ones to use.")
+        }
+    }
+
+    @objc private func calendarTicked(_ sender: NSButton) {
+        let ticked = calendarList.arrangedSubviews.compactMap { $0 as? NSButton }.filter { $0.state == .on }
+        // None ticked would be stored as "all".
+        guard !ticked.isEmpty else {
+            sender.state = .on
+            SettingsUI.show(calendarMessage, error: "At least one calendar has to stay ticked. To use none, turn off macOS Calendar above.")
+            return
+        }
+        // A calendar that isn't there right now (an account signed out for a
+        // while) stays chosen.
+        let there = Set(CalendarRef.resolve(Config.macCalendars(), in: calendarListRefs).map(\.id))
+        let away = Config.macCalendars().filter { ref in
+            !calendarListRefs.contains { $0.id == ref.id || ($0.account == ref.account && $0.name == ref.name) } && !there.contains(ref.id)
+        }
+        Settings.shared.set(Setting.macCalendars, (ticked.map { calendarListRefs[$0.tag] } + away).map(\.stored))
+        SettingsUI.show(calendarMessage, error: nil)
+        reloadCalendarList()
+    }
+
+    @objc private func inviteesToggled() {
+        Settings.shared.set(Setting.suggestInvitees, inviteesCheckbox.state == .on)
+        SettingsUI.show(calendarMessage, error: nil)
+        reloadCalendar()
     }
 
     @objc private func calendarSourceChanged() {

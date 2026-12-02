@@ -156,6 +156,17 @@ enum Config {
     /// disable). Default on. The cloud model diarizes on its own.
     static func diarizationEnabled() -> Bool { get(Setting.diarizeEnabled) }
 
+    /// The macOS Calendar calendars to read; empty means all of them.
+    static func macCalendars() -> [CalendarRef] { get(Setting.macCalendars).compactMap(CalendarRef.init(stored:)) }
+
+    /// Whether the Speakers window offers the guests of the macOS Calendar
+    /// events during the recording (InviteLookup). Default off.
+    static func suggestInvitees() -> Bool { get(Setting.suggestInvitees) }
+
+    /// Whether voiceprints are kept to ask which voices in different
+    /// recordings are one person (VoiceData). Default off.
+    static func recognizeVoices() -> Bool { get(Setting.recognizeVoices) }
+
     /// Whether a recording reads the call window for speaker names
     /// (CallObserver). Default off; needs the Screen Recording grant.
     static func readCallWindow() -> Bool { get(Setting.readCallWindow) }

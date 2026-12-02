@@ -20,7 +20,7 @@
 
 import Foundation
 
-struct CallEvidence: Sendable, Equatable {
+struct CallEvidence: Codable, Sendable, Equatable {
     var me: String?
     var others: [String]
     /// Diarized speaker id ("A") → name.

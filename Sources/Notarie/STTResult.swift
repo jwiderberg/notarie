@@ -16,7 +16,7 @@
 
 import Foundation
 
-struct STTSegment: Sendable, Equatable {
+struct STTSegment: Codable, Sendable, Equatable {
     let start: Float    // seconds from the start of the audio file
     let end: Float
     let text: String
@@ -26,7 +26,7 @@ struct STTSegment: Sendable, Equatable {
     let speaker: String?
 }
 
-struct STTResult: Sendable {
+struct STTResult: Codable, Sendable {
     let segments: [STTSegment]
     let language: String   // ISO code, or "" when the engine reports none
 }

@@ -33,10 +33,10 @@
     <string>notarie</string>
 
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
 
     <key>CFBundleShortVersionString</key>
-    <string>0.3.0</string>
+    <string>0.4.0</string>
 
     <key>CFBundlePackageType</key>
     <string>APPL</string>
@@ -65,6 +65,6 @@
     <string>Notarie records the other side of your calls — the audio your Mac plays — so it can transcribe them. No audio, transcript or personal data leaves this Mac unless you turn on cloud transcription.</string>
 
     <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Notarie reads your upcoming meetings so it can offer to record the ones with a Zoom, Meet or Teams link, and name each transcript after its meeting.</string>
+    <string>Notarie reads your upcoming meetings so it can offer to record the ones with a Zoom, Meet or Teams link, and name each transcript after its meeting. If you turn on name suggestions, it also reads past meetings to offer their guests as speaker names.</string>
 </dict>
 </plist>

@@ -21,6 +21,49 @@ import Testing
         #expect(CallWindowMatcher.classify(bundleID: "com.google.Chrome", title: "Weekly sync with th… | Microsoft Teams",
                                            playingAudio: true) == "Teams (web)")
         #expect(CallWindowMatcher.classify(bundleID: "com.google.Chrome", title: "Board meeting - YouTube", titleOverride: "board") == "Window")
+        // A meeting window titled only with the meeting's name counts when
+        // Teams plays; the main window's views never do.
+        #expect(CallWindowMatcher.classify(bundleID: "com.microsoft.teams2", title: "Probe Weekly Sync | Microsoft Teams") == nil)
+        #expect(CallWindowMatcher.classify(bundleID: "com.microsoft.teams2", title: "Probe Weekly Sync | Microsoft Teams",
+                                           playingAudio: true) == "Teams")
+        #expect(CallWindowMatcher.classify(bundleID: "com.microsoft.teams2", title: "Chat | Anna | Microsoft Teams",
+                                           playingAudio: true) == nil)
+        #expect(CallWindowMatcher.classify(bundleID: "com.google.Chrome", title: "Probe Weekly Sync | Microsoft Teams",
+                                           playingAudio: true) == "Teams (web)")
+        // In a browser the call stays in its tab while you look at chat,
+        // so a main view counts while the browser plays, ranked lowest.
+        #expect(CallWindowMatcher.classify(bundleID: "com.google.Chrome", title: "(2) Chat | Anna | Microsoft Teams",
+                                           playingAudio: true) == "Teams (web)")
+        #expect(CallWindowMatcher.classify(bundleID: "com.google.Chrome", title: "Chat | Anna | Microsoft Teams") == nil)
+        #expect(CallWindowMatcher.classify(bundleID: "com.microsoft.teams2", title: "(2) Chat | Anna | Microsoft Teams",
+                                           playingAudio: true) == nil)
+        #expect(CallWindowMatcher.preference(title: "Meeting with Anna | Microsoft Teams")
+                > CallWindowMatcher.preference(title: "Probe Weekly Sync | Microsoft Teams"))
+        #expect(CallWindowMatcher.preference(title: "Probe Weekly Sync | Microsoft Teams")
+                > CallWindowMatcher.preference(title: "(3) Calendar | Calendar | Microsoft Teams"))
+        #expect(CallWindowMatcher.normalizedTitle("(12) Chat | X") == "chat | x")
+        #expect(CallWindowMatcher.normalizedTitle("(Draft) notes") == "(draft) notes")
+        // Teams installed as a web app from Chrome or Edge.
+        #expect(CallWindowMatcher.classify(bundleID: "com.google.Chrome.app.cifhbcnohmdccbgoicgdjpfamggdegmo",
+                                           title: "Probe Weekly Sync | Microsoft Teams", playingAudio: true) == "Teams (web)")
+        #expect(CallWindowMatcher.isBrowser("com.microsoft.edgemac.app.abc"))
+        #expect(!CallWindowMatcher.isBrowser("com.google.Chromecast"))
+        #expect(CallWindowMatcher.isWorthLogging("com.microsoft.teams2", playingAudio: false))
+        #expect(!CallWindowMatcher.isWorthLogging("com.google.Chrome", playingAudio: false))
+        #expect(CallWindowMatcher.isWorthLogging("com.google.Chrome", playingAudio: true))
+        // Chrome plays through a helper process; a web app through its
+        // browser's helper.
+        let chromePlays: Set<String> = ["com.google.Chrome.helper"]
+        #expect(CallWindowMatcher.isPlaying(bundleID: "com.google.Chrome", playingBundleIDs: chromePlays))
+        #expect(CallWindowMatcher.isPlaying(bundleID: "com.google.Chrome.app.abc", playingBundleIDs: chromePlays))
+        #expect(!CallWindowMatcher.isPlaying(bundleID: "com.microsoft.edgemac", playingBundleIDs: chromePlays))
+        #expect(!CallWindowMatcher.isPlaying(bundleID: "com.google.Chrom", playingBundleIDs: chromePlays))
+        #expect(!CallWindowMatcher.isPlaying(bundleID: "", playingBundleIDs: chromePlays))
+        let row = CallWindowCandidate(id: 7, appName: "Google Chrome", bundleID: "com.google.Chrome",
+                                      title: "Probe Weekly Sync | Microsoft Teams", kind: "Teams (web)", playing: true)
+        #expect(row.label() == "Google Chrome — Probe Weekly Sync | Microsoft Teams")
+        #expect(row.label(limit: 20) == "Google Chrome — Pro…")
+        #expect(row.label(limit: 20).count == 20)
     }
 
     // MARK: labels

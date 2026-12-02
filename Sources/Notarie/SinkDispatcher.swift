@@ -102,14 +102,16 @@ enum SinkDispatcher {
     /// Whether `sink` can deliver this slot now: each of its required files
     /// exists and none predates the current transcript generation.
     static func isReady(_ sink: any TranscriptSink, slot: OutboxSlot, meta: RecordingMeta) -> Bool {
-        filesReady(sink.requiredFiles(slot: slot), meta: meta)
+        // A write that stopped halfway: the files may be a mix of two
+        // revisions until it is finished.
+        meta.pending_revision == nil && filesReady(sink.requiredFiles(slot: slot), meta: meta)
     }
 
     /// Slot-level readiness for the menu and the --deliver plan: ready for
     /// at least one active sink that applies to it (with no active sink,
     /// just a current transcript.md). Unreadable meta = not ready.
     static func isReady(_ slot: OutboxSlot) -> Bool {
-        guard let meta = readMetaOrLogOnce(slot) else { return false }
+        guard let meta = readMetaOrLogOnce(slot), meta.pending_revision == nil else { return false }
         let applicable = activeSinks().filter { $0.applies(to: meta) }
         if applicable.isEmpty { return filesReady([slot.transcriptURL], meta: meta) }
         return applicable.contains { isReady($0, slot: slot, meta: meta) }
@@ -158,8 +160,9 @@ enum SinkDispatcher {
     /// The one place a delivery's result lands in meta.json — the dispatcher
     /// and `--retag` (whose forced upload calls its sink directly) both
     /// record through it. `deliveredMeta` is the meta the delivery was made
-    /// from: if a re-transcribe replaced the transcript meanwhile, a success
-    /// is NOT recorded as delivered, only its location is remembered.
+    /// from: if a re-transcribe or a rename replaced the transcript meanwhile,
+    /// only its location is remembered, and every sink delivers again: the
+    /// older text may have arrived after the newer.
     @discardableResult
     static func recordOutcome(
         _ result: Result<SinkDelivery, any Error>,
@@ -167,22 +170,29 @@ enum SinkDispatcher {
         slot: OutboxSlot,
         deliveredMeta: RecordingMeta
     ) -> DeliveryOutcome {
-        let transcribedAt = deliveredMeta.transcription?.transcribed_at
+        func isCurrent(_ meta: RecordingMeta) -> Bool {
+            meta.transcript_revision == deliveredMeta.transcript_revision
+                && meta.transcription?.transcribed_at == deliveredMeta.transcription?.transcribed_at
+        }
         switch result {
         case .success(let delivery):
             updateMeta(slot) { current in
-                if current.transcription?.transcribed_at == transcribedAt {
+                if isCurrent(current) {
                     current.recordDelivery(delivery, for: sink.id)
                     sink.didRecordDelivery(delivery, in: &current)
-                } else if let location = delivery.location {
-                    var previous = current.previous_locations ?? [:]
-                    previous[sink.id] = location
-                    current.previous_locations = previous
+                } else {
+                    current.resetDeliveries()
+                    if let location = delivery.location {
+                        var previous = current.previous_locations ?? [:]
+                        previous[sink.id] = location
+                        current.previous_locations = previous
+                    }
                 }
             }
             dispatchLog.notice("delivered \(slot.slug, privacy: .public) → \(sink.id, privacy: .public)")
         case .failure(let error):
             updateMeta(slot) { current in
+                guard isCurrent(current) else { return }
                 let next = current.recordAttempt(for: sink.id)
                 sink.didRecordAttempt(next, in: &current)
             }
