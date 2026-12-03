@@ -12,10 +12,13 @@ choose. It works with any call app, and no bot joins the meeting.
 - Transcribes on the Mac with Whisper, running on the Apple Neural Engine.
   It detects the language and follows a meeting that switches between
   languages. Cloud transcription with your own OpenAI key is optional.
-- Puts names on the voices. Your words are labelled "Me", and the other side
-  is split by voice. Names come from the calendar invite, from the tiles in
-  the call window, from you, or from voices you named in earlier recordings.
-  Nothing is named on a guess.
+- Tells speakers apart. Your words are labelled "Me", and the other side is
+  split by voice into "Them (A)", "Them (B)" and so on. Names come from the
+  calendar invite and from the name tiles in the call window, or you type
+  them in.
+- Recognises voices from earlier meetings. Once you have named someone,
+  Notarie knows their voice in later recordings and asks you to confirm the
+  match. The voiceprints are encrypted and stay on your Mac.
 - Asks a few minutes before a meeting with a Zoom, Meet or Teams link whether
   to record it, using whatever calendar accounts the Mac already has (Google,
   Exchange, Outlook.com, iCloud, Yahoo).
@@ -90,12 +93,12 @@ is missing. See [Permissions](#permissions).
 Tell the people in the meeting that you are recording. It's good manners,
 and in many places the law requires their consent.
 
-## Who said what
+## Speakers and voice recognition
 
 Your microphone and the call are recorded as separate tracks, so your own
 words are always "Me". On the call's track an on-device diarization model
 tells the voices apart as "Them (A)", "Them (B)" and so on. The letters are
-then replaced by names from these sources:
+then replaced by names from four sources:
 
 - The calendar. In a 1:1 the other guest's name labels their side straight
   away. In a larger meeting the guests are offered as names to choose from.
@@ -116,14 +119,32 @@ then replaced by names from these sources:
   without transcribing again. If you re-transcribe later, a voice that speaks
   at the same times keeps its name. Transcripts made before version 0.4 need
   to be re-transcribed once before their voices can be named.
-- Earlier recordings. With "Ask about voices across recordings" on (Settings
-  › Transcription), Notarie keeps an encrypted voiceprint of every voice with
-  at least 15 seconds of speech. When a new voice sounds like one it has
-  heard before, it asks under Voices… whether they are the same person, with
-  a clip of each. Same carries the name over, in both transcripts. Different
-  is remembered, and Not Sure waits for another recording. Two voices can be
-  linked before either has a name. Read [Privacy](#privacy) before you turn
-  this on.
+- Voice recognition. Notarie remembers the voices you name and recognises
+  them in later recordings. Turn it on with "Ask about voices across
+  recordings" in Settings › Transcription.
+
+### How voice recognition works
+
+For every voice with at least 15 seconds of speech, Notarie stores a
+voiceprint: a numeric fingerprint of how the voice sounds, made on the Mac by
+the same model that tells the voices apart. When a new recording has a voice
+close to one it has stored, the Voices… window plays a clip of each and asks
+whether they are the same person.
+
+- Same: the name carries over to the new recording, and both transcripts are
+  updated.
+- Different: Notarie remembers the answer and doesn't ask about that pair
+  again.
+- Not Sure: it waits for another recording of either voice.
+
+Voices can be matched before either has a name; naming one then names both.
+Notarie never names a voice from a match on its own. Each match waits for
+your answer, because two different people can sound alike, and the same
+person sounds different on a bad line.
+
+Voiceprints are encrypted with a key in your keychain, left out of backups
+and never sent anywhere. Voiceprints are biometric data, so read
+[Privacy](#privacy) before you turn this on.
 
 ## Calendars
 
