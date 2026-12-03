@@ -383,6 +383,19 @@ of a meeting while the menubar keeps saying "recording". The rules:
   `MarkdownFolderSink` adds attendees and location to the frontmatter and
   the notes as a quoted "Invite notes" section (HTML reduced to text, capped
   at 8,000 characters). transcript.md itself is never changed by it.
+- **Transcript JSON** (`TranscriptJSON`, `TRANSCRIPT_JSON` /
+  `writeTranscriptJSON`, default off): `MarkdownFolderSink` writes
+  `<same name>.json` beside the .md, after it (format
+  `notarie-transcript`, version 1, documented at the top of
+  TranscriptJSON.swift; add keys, never change their meaning, bump the
+  version for anything else). Its segments come from the slot's
+  `segments.json`, which `writeArtifacts` writes with every transcript, so
+  the labels match the Markdown; an older slot rebuilds them from
+  results.json. With the setting on, a delivery counts only when the .json
+  exists too (`isDelivered`), so turning it on backfills. A fresh name
+  needs both the .md and the .json name free. Scripts outside the app
+  (an upload to a server of your own, say) read these files; the app
+  itself never sends them anywhere.
 - **macOS Calendar** (`EventKitCalendar`, `CalendarRef` and
   `CalendarEvents` in InviteLookup.swift; `macCalendars`, no env name):
   only the calendars ticked in Settings › Calendar are read, for the

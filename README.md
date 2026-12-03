@@ -220,6 +220,14 @@ calendar event also gets its guests and location in the frontmatter and the
 invite's notes as an "Invite notes" section. This applies to transcripts
 written after you turn it on.
 
+With "Also write a JSON file beside each transcript" on (Settings › General),
+every Markdown file gets a JSON file of the same name, for scripts and other
+tools. It holds the same meeting plus the timed segments (speaker, start, end,
+text, language), the invite's guests with their email addresses and the
+transcription engine. Turning it on writes one for every transcript still in
+the outbox. The format is described at the top of
+`Sources/Notarie/TranscriptJSON.swift`.
+
 Notarie adds and updates files in that folder and never deletes anything
 there. Until you choose a folder, transcripts stay in the working data; once
 you choose one, every existing transcript is written out within five

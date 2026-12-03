@@ -28,6 +28,7 @@ import Testing
     readCallWindow|settings.readCallWindow|READ_CALL_WINDOW|bool
     echoCancellationEnabled|settings.echoCancellationEnabled|ECHO_CANCEL|bool
     markdownFullMeetingDetails|settings.markdownFullMeetingDetails|MARKDOWN_MEETING_DETAILS|bool
+    writeTranscriptJSON|settings.writeTranscriptJSON|TRANSCRIPT_JSON|bool
     voiceMemoUsesAppleTranscript|settings.voiceMemoUsesAppleTranscript|VOICE_MEMO_TRANSCRIPT|bool
     dedupeStreams|settings.dedupeStreams|STT_DEDUPE_STREAMS|bool
     ownerEmail|settings.ownerEmail|OWNER_EMAIL|email
@@ -65,7 +66,7 @@ import Testing
     @Test func defaultDisplayIsFrozen() {
         let golden = [
             "(off)", "30", "10", "large-v3", "auto", "en", "0.2", "false", "off",
-            "(none)", "taps", "true", "(all)", "false", "false", "false", "true", "false", "false", "false", "(unset)",
+            "(none)", "taps", "true", "(all)", "false", "false", "false", "true", "false", "false", "false", "false", "(unset)",
             "false", "(unset)",
         ]
         #expect(SettingKey.allCases.map(Self.defaultDisplay) == golden)

@@ -23,6 +23,11 @@
 // name is claimed with RENAME_EXCL so a file that appeared meanwhile is not
 // clobbered).
 //
+// With "Also write a JSON file" on, a "<same name>.json" (TranscriptJSON) is
+// written beside each .md, after it, under the same rules. A delivery counts
+// only once both are there, so turning the setting on writes the JSON for
+// every transcript still in the outbox on the next tick.
+//
 
 import Darwin
 import Foundation
@@ -43,28 +48,65 @@ struct MarkdownFolderSink: TranscriptSink {
 
     func deliver(slot: OutboxSlot, meta: RecordingMeta) async throws -> SinkDelivery {
         var content = try Data(contentsOf: slot.transcriptURL)
-        if Config.markdownFullMeetingDetails(),
-           let text = String(data: content, encoding: .utf8) {
+        let fullDetails = Config.markdownFullMeetingDetails()
+        if fullDetails, let text = String(data: content, encoding: .utf8) {
             content = Data(MeetingDetails.apply(to: text, meta: meta).utf8)
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let dir = resolvedFolder
+        let markdown: URL
         if let owned = ownedLocation(for: meta) {
             try Self.write(content, to: owned, in: dir, exclusive: false)
-            return SinkDelivery(delivered_at: Date(), location: owned.path)
-        }
-        // A fresh name; if another writer claims it between the check and
-        // the rename, take the next one.
-        var n = 1
-        while true {
-            let target = freeName(for: meta, startingAt: n)
-            do {
-                try Self.write(content, to: target.url, in: dir, exclusive: true)
-                return SinkDelivery(delivered_at: Date(), location: target.url.path)
-            } catch let error as POSIXError where error.code == .EEXIST {
-                n = target.n + 1
+            markdown = owned
+        } else {
+            // A fresh name; if another writer claims it between the check and
+            // the rename, take the next one.
+            var n = 1
+            while true {
+                let target = freeName(for: meta, startingAt: n)
+                do {
+                    try Self.write(content, to: target.url, in: dir, exclusive: true)
+                    markdown = target.url
+                    break
+                } catch let error as POSIXError where error.code == .EEXIST {
+                    n = target.n + 1
+                }
             }
         }
+        if Config.writeTranscriptJSON() {
+            try writeJSON(beside: markdown, slot: slot, meta: meta, fullDetails: fullDetails, in: dir)
+        }
+        return SinkDelivery(delivered_at: Date(), location: markdown.path)
+    }
+
+    /// Delivered means the .md was written for this transcript, and with
+    /// the JSON setting on, that its .json is there too.
+    func isDelivered(_ meta: RecordingMeta) -> Bool {
+        guard let location = meta.deliveries?[id]?.location else { return false }
+        guard Config.writeTranscriptJSON() else { return true }
+        return Self.entryType(Self.jsonURL(beside: URL(fileURLWithPath: location))) == .regular
+    }
+
+    func writeArtifacts(slot: OutboxSlot, meta: RecordingMeta, output: TranscriptBuilder.Output) throws {
+        try TranscriptJSON.writeSegments(output.segments, to: slot)
+    }
+
+    static func jsonURL(beside markdown: URL) -> URL {
+        markdown.deletingPathExtension().appendingPathExtension("json")
+    }
+
+    private func writeJSON(beside markdown: URL, slot: OutboxSlot, meta: RecordingMeta,
+                           fullDetails: Bool, in dir: URL) throws {
+        let target = Self.jsonURL(beside: markdown)
+        switch Self.entryType(target) {
+        case .none, .regular?: break
+        default:
+            folderLog.error("folder sink: something other than a file is where the JSON goes; not writing it")
+            throw POSIXError(.EEXIST)
+        }
+        let json = TranscriptJSON(meta: meta, segments: TranscriptJSON.segments(for: slot, meta: meta),
+                                  markdownFile: markdown.lastPathComponent, fullDetails: fullDetails)
+        try Self.write(json.encoded(), to: target, in: dir, exclusive: false)
     }
 
     /// The path the next delivery writes to, for the --deliver plan.
@@ -109,7 +151,9 @@ struct MarkdownFolderSink: TranscriptSink {
         while true {
             let name = n == 1 ? "\(base).md" : "\(base) (\(n)).md"
             let url = resolvedFolder.appendingPathComponent(name, isDirectory: false)
-            if Self.entryType(url) == nil { return (url, n) }
+            // The .json beside it must be free too, so it never lands on a
+            // file that belongs to something else.
+            if Self.entryType(url) == nil, Self.entryType(Self.jsonURL(beside: url)) == nil { return (url, n) }
             n += 1
         }
     }

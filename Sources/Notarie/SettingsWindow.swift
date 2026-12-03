@@ -314,6 +314,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let voicesCheckbox = NSButton(checkboxWithTitle: "Ask about voices across recordings", target: nil, action: nil)
     private let callWindowCheckbox = NSButton(checkboxWithTitle: "Read the call window for names", target: nil, action: nil)
     private let detailsCheckbox = NSButton(checkboxWithTitle: "Full meeting details: attendees, location and invite notes", target: nil, action: nil)
+    private let jsonCheckbox = NSButton(checkboxWithTitle: "Also write a JSON file beside each transcript", target: nil, action: nil)
     private let echoCheckbox = NSButton(checkboxWithTitle: "Remove the other side's voice from my track (calls on speakers)", target: nil, action: nil)
     private let voiceMemoPopup = NSPopUpButton()
     private let excludedTable = NSTableView()
@@ -446,6 +447,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         detailsCheckbox.action = #selector(detailsToggled)
         form.row("In the file:", detailsCheckbox)
         form.under(SettingsUI.note("Off = the title, the times and the calendar event's link. On, a meeting recorded from a calendar event also gets its attendees (names and email addresses), its location and the invite's notes. Applies to transcripts written from now on."))
+        jsonCheckbox.target = self
+        jsonCheckbox.action = #selector(jsonToggled)
+        form.row(nil, jsonCheckbox)
+        form.under(SettingsUI.note("For scripts and other tools: the same meeting with timed segments, the invite's guests and the transcription engine. Turning it on writes one for every transcript still in the outbox."))
         form.gap()
 
         keepDaysField.target = self
@@ -480,6 +485,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         SettingsUI.show(folderMessage, info: SettingsUI.overrideNote(for: .transcriptsFolderPath))
 
         detailsCheckbox.state = Config.markdownFullMeetingDetails() ? .on : .off
+        jsonCheckbox.state = Config.writeTranscriptJSON() ? .on : .off
         keepDaysField.stringValue = String(Config.recordingsKeepDays())
         SettingsUI.show(keepDaysMessage, info: SettingsUI.overrideNote(for: .recordingsKeepDays))
         autoStopField.stringValue = String(Config.autoStopSilenceMinutes())
@@ -817,6 +823,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     @objc private func detailsToggled() {
         Settings.shared.set(Setting.markdownFullMeetingDetails, detailsCheckbox.state == .on)
+    }
+
+    @objc private func jsonToggled() {
+        Settings.shared.set(Setting.writeTranscriptJSON, jsonCheckbox.state == .on)
     }
 
     @objc private func echoToggled() {

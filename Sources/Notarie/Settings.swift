@@ -79,6 +79,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case readCallWindow
     case echoCancellationEnabled
     case markdownFullMeetingDetails
+    case writeTranscriptJSON
     case voiceMemoUsesAppleTranscript
     case dedupeStreams
     case ownerEmail
@@ -111,6 +112,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .readCallWindow: return AnySettingSpec(Setting.readCallWindow)
         case .echoCancellationEnabled: return AnySettingSpec(Setting.echoCancellationEnabled)
         case .markdownFullMeetingDetails: return AnySettingSpec(Setting.markdownFullMeetingDetails)
+        case .writeTranscriptJSON: return AnySettingSpec(Setting.writeTranscriptJSON)
         case .voiceMemoUsesAppleTranscript: return AnySettingSpec(Setting.voiceMemoUsesAppleTranscript)
         case .dedupeStreams: return AnySettingSpec(Setting.dedupeStreams)
         case .ownerEmail: return AnySettingSpec(Setting.ownerEmail)
@@ -333,6 +335,9 @@ enum Setting {
         .markdownFullMeetingDetails, env: "MARKDOWN_MEETING_DETAILS", default: false,
         alsoTrue: ["full"], alsoFalse: ["partial"],
         "Write the calendar invite's attendees, location and notes into the Markdown file (off: title, times and event link only).")
+    static let writeTranscriptJSON: SettingSpec<Bool> = .bool(
+        .writeTranscriptJSON, env: "TRANSCRIPT_JSON", default: false,
+        "Also write a JSON file beside each Markdown transcript, with timed segments and the invite's guests, for scripts and other tools.")
     static let voiceMemoUsesAppleTranscript: SettingSpec<Bool> = .bool(
         .voiceMemoUsesAppleTranscript, env: "VOICE_MEMO_TRANSCRIPT", default: false,
         alsoTrue: ["apple"], alsoFalse: ["whisper"],
