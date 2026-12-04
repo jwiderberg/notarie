@@ -2008,9 +2008,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Icons
 
-    /// Idle icon: plain `mic` (template, takes on the system menubar tint).
+    /// Idle icon: the app icon's sheet of paper, drawn small: a sound wave
+    /// above two lines of text (template, takes on the menu bar's tint).
     private static func idleIcon() -> NSImage? {
-        NSImage(systemSymbolName: "mic", accessibilityDescription: "Notarie idle")
+        sheetIcon(wave: true, description: "Notarie")
+    }
+
+    /// The sheet as a template image, 18 pt. With `wave` the top holds a
+    /// sound wave, otherwise more lines of text (transcribing: the sound
+    /// has become text).
+    static func sheetIcon(wave: Bool, description: String) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.set()
+            let sheet = NSBezierPath(roundedRect: NSRect(x: 3.25, y: 1.25, width: 11.5, height: 15.5), xRadius: 2.5, yRadius: 2.5)
+            sheet.lineWidth = 1.5
+            sheet.stroke()
+            func bar(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+                NSBezierPath(roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: min(w, h) / 2, yRadius: min(w, h) / 2).fill()
+            }
+            if wave {
+                let heights: [CGFloat] = [2, 4.5, 6, 3.5, 5, 2.5]
+                for (i, h) in heights.enumerated() { bar(5.4 + CGFloat(i) * 1.25, 11.6 - h / 2, 0.95, h) }
+            } else {
+                bar(5.5, 12.4, 7, 1.3)
+                bar(5.5, 9.9, 5, 1.3)
+            }
+            bar(5.5, 6.4, 7, 1.3)
+            bar(5.5, 3.9, 4.5, 1.3)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
     }
 
     private static func recordingIcon() -> NSImage? {
@@ -2022,6 +2051,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static func transcribingIcon() -> NSImage? {
-        NSImage(systemSymbolName: "waveform", accessibilityDescription: "Notarie transcribing")
+        sheetIcon(wave: false, description: "Notarie transcribing")
     }
 }

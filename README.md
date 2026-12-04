@@ -64,7 +64,7 @@ free space for the speech models.
 1. Download `Notarie-<version>.zip` from the
    [latest release](https://github.com/jwiderberg/notarie/releases/latest).
 2. Unzip it and drag Notarie into your Applications folder.
-3. Open Notarie and look for the microphone icon in the menu bar.
+3. Open Notarie and look for its icon, a small sheet of paper, in the menu bar.
 
 Setup asks for a transcripts folder and the microphone, then sends you to
 System Settings to allow recording the Mac's audio. The release is signed and
@@ -73,7 +73,7 @@ notarized by Apple. To check a download or build it yourself, see
 
 ## Use
 
-Join the call, click the microphone icon and choose Start Recording…. Pick
+Join the call, click the Notarie icon in the menu bar and choose Start Recording…. Pick
 the meeting from your calendar or type a name. To stop, Option-click the red
 dot and choose Stop Recording. ⌃⌥⌘R starts and stops a recording from any
 app.

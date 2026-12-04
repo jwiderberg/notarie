@@ -21,7 +21,7 @@ them again. Afterwards, drag Minnas from Applications to the Trash.
 ## Recording a meeting
 
 1. Join the call as usual.
-2. Click the microphone icon and choose Start Recording…. Pick the meeting
+2. Click the Notarie icon (a small sheet of paper) in the menu bar and choose Start Recording…. Pick the meeting
    from your calendar or type a name, then click Start. The icon becomes a red
    dot with a timer and two level bars, one for your microphone and one for
    the call.
