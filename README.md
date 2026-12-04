@@ -2,24 +2,30 @@
 
 Notarie is a free, open-source menu bar app. It records any online meeting
 (Zoom, Teams, Meet, Webex, Slack, FaceTime or a call in a browser),
-transcribes it locally with Whisper, labels the speakers and saves the
+transcribes it on your Mac with Whisper, labels the speakers and saves the
 transcript as a Markdown file in a folder you choose. The audio stays on your
 Mac.
 
 ## Features
 
-- Record meetings in any app, with no bot joining
-- Records your microphone and the Mac's audio as separate tracks
-- Local transcription with Whisper on the Apple Neural Engine
-- Multilingual: follows a meeting that switches language
-- Speaker recognition, with names from the calendar invite, the call window or typed in
-- Optional voice recognition across meetings, confirmed by you each time
-- Offers to record when a calendar meeting with a Zoom, Meet or Teams link starts
-- Echo removal when you take a call on the Mac's speakers
-- In-room meetings, iPhone Voice Memos, and audio or video files
-- Transcripts as Markdown with the meeting details, optionally also JSON
-- Optional cloud transcription with your own OpenAI key
-- No account, no subscription, no telemetry
+- Records meetings in any app, without a bot joining the call
+- Records your microphone and the sound from your Mac on separate tracks
+- Transcribes on your Mac with Whisper
+- Handles meetings in more than one language
+- Tells speakers apart and names them from the calendar invite, the call
+  window or what you type
+- Can recognise voices from earlier meetings if you turn it on, and asks you
+  before it names anyone
+- Offers to record when a calendar meeting with a Zoom, Meet or Teams link is
+  about to start
+- Removes the other side's voice from your microphone when you use the Mac's
+  speakers
+- Also transcribes meetings in a room, iPhone voice memos, and audio or video
+  files
+- Saves each transcript as a Markdown file with the meeting details, and a
+  JSON file if you want one
+- Can use OpenAI for transcription instead, with your own key
+- Free and open source, needs no account and sends no usage data
 
 ## Requirements
 
