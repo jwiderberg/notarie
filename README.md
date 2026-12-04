@@ -97,9 +97,11 @@ More recently there's hardware with a plan attached. AI recorders avoid the
 bot by selling you a device and then charging for transcription. A Plaud
 comes with 300 minutes a month; after that it's $8.33 a month for Pro or $20
 for Unlimited, billed yearly, more if monthly
-([Plaud pricing](https://www.plaud.ai/pages/plaud-ai-plan-pricing)). The
-audio goes to their servers, and the device is mostly a key to the
-subscription.
+([Plaud pricing](https://www.plaud.ai/pages/plaud-ai-plan-pricing)). A
+Pocket transcribes without a plan at standard accuracy; the highest accuracy
+and speaker names cost $19.99 a month, billed yearly
+([Pocket](https://heypocket.com)). Either way the audio goes to their
+servers, and the device is mostly a key to the subscription.
 
 You end up with transcripts spread over several services, with no common
 format and no way to move them between services, bots and hardware, which is
