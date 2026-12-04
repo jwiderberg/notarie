@@ -68,7 +68,7 @@ final class CallObserver: @unchecked Sendable {
             let label = snapshot.candidates.first(where: { $0.id == id })?.label() ?? "window \(id)"
             described = label
         }
-        callLog.notice("call window picked: \(described, privacy: .public)")
+        callLog.notice("call window picked: \(described, privacy: .private)")
     }
 
     /// `titleOverride` (harness): any window whose title contains it.
@@ -134,7 +134,10 @@ final class CallObserver: @unchecked Sendable {
                     if choice == nil, selection != .none, seen != lastRejected, rejectedLogs < 20 {
                         lastRejected = seen
                         rejectedLogs += 1
-                        callLog.notice("not a call window: \(search.rejected.joined(separator: "; "), privacy: .public) · playing audio: \(search.playing.joined(separator: ", "), privacy: .public)")
+                        // The titles can be any window the user has open (a private
+                        // browser tab), so they stay out of the persisted log; the
+                        // apps playing audio are bundle ids.
+                        callLog.notice("not a call window: \(search.rejected.joined(separator: "; "), privacy: .private) · playing audio: \(search.playing.joined(separator: ", "), privacy: .public)")
                     }
                 } catch {
                     choice = nil
