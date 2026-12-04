@@ -7,9 +7,9 @@ transcript as a Markdown file, which can be imported into Obsidian, Claude and
 other tools. The audio stays on your Mac unless you choose OpenAI transcription
 for a recording.
 
-Compared with other meeting recorders, Notarie also transcribes your iPhone
-Voice Memos, reads speaker names from the call window and the calendar invite,
-and keeps every transcript as a plain file on your Mac.
+Notarie also transcribes your iPhone Voice Memos, reads speaker names from the
+call window and the calendar invite, and keeps every transcript as a plain file
+on your Mac.
 
 ## Features
 
