@@ -1,8 +1,5 @@
 # Notarie user guide
 
-How to set up and use Notarie, with the details the [README](../README.md)
-leaves out.
-
 ## Setup
 
 On first launch a setup window asks where to keep your transcripts (the
@@ -50,8 +47,8 @@ recording.
 If a transcript has only your side, the permission to record the call's audio
 is missing. See [Permissions](#permissions).
 
-Tell the people in the meeting that you are recording. It's good manners,
-and in many places the law requires their consent.
+Tell the people in the meeting that you are recording. In many places the
+law requires their consent.
 
 ## Speakers and voice recognition
 
@@ -98,9 +95,8 @@ the same person.
 - Not Sure: it waits for another recording of either voice.
 
 Voices can be matched before either has a name; naming one then names both.
-Notarie never names a voice from a match on its own. Each match waits for
-your answer, because two different people can sound alike, and the same
-person sounds different on a bad line.
+Notarie never names a voice on its own, because two people can sound alike
+and the same person sounds different on a bad line.
 
 Voiceprints are encrypted with a key in your keychain, left out of backups
 and never sent anywhere. Voiceprints are biometric data, so read
@@ -156,9 +152,8 @@ does.
 
 When you take a call on the Mac's speakers, your microphone also picks up the
 other side. Before transcribing, Notarie removes their voice from your track
-with WebRTC's echo canceller, the one used in Chrome and Meet, using the
-recorded call audio as the reference. It works on the saved files after the
-call, never on your live microphone, and the recording itself is left
+with WebRTC's echo canceller, using the recorded call audio as the
+reference. This happens after the call, and the recording itself is left
 unchanged. You can turn it off in Settings › Transcription.
 
 You can add an OpenAI key in Settings › Cloud. If you choose "OpenAI (cloud,
@@ -237,7 +232,7 @@ launch after their recording's audio is gone. Named ones stay until you choose
 Forget in the Voices… window. Turning the setting off stops new voiceprints
 and keeps the stored ones.
 
-[SECURITY.md](../SECURITY.md) describes the threat model.
+For how Notarie protects your data, see [SECURITY.md](../SECURITY.md).
 
 ## Permissions
 
