@@ -147,7 +147,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func buildWelcome() -> NSView {
-        let intro = paragraph("\(SettingsUI.appName) records and transcribes your meetings on this Mac. It only records when you start a recording from the microphone icon in the menu bar.")
+        let intro = paragraph("\(SettingsUI.appName) records and transcribes your meetings on this Mac. You find it under the microphone icon in the menu bar.")
         let question = NSTextField(labelWithString: "Where should transcripts go?")
         question.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         folderLabel.lineBreakMode = .byTruncatingMiddle
@@ -169,7 +169,11 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     /// Settings while this window is open; so it is set each time the step
     /// is shown (refresh), not once when the window is created.
     private func systemAudioExplanationText() -> String {
-        "Notarie needs permission to record the sound of the call. Turn Notarie on in System Settings › Privacy & Security › Screen & System Audio Recording. It records sound only, not your screen."
+        let where_ = "System Settings › Privacy & Security › Screen & System Audio Recording"
+        if Config.systemAudioEngine() == .sck {
+            return "Notarie needs permission to record the sound of the call. In \(where_), turn Notarie on in the top list, Screen & System Audio Recording. If Notarie isn't there yet, it appears after your first recording."
+        }
+        return "Notarie needs permission to record the sound of the call. In \(where_), turn Notarie on in the lower list, System Audio Recording Only. If Notarie isn't there yet, it appears after your first recording.\n\nThe top list is only needed if you later turn on reading speaker names from the meeting window in Settings › Transcription."
     }
 
     private func buildSystemAudio() -> NSView {

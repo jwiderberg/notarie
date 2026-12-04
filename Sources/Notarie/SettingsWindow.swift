@@ -1221,10 +1221,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
                      button: "Request Access…", action: #selector(microphoneButton))
         switch Permissions.systemAudioEngine {
         case .sck:
-            screenRow = add("Screen Recording", why: "Records the other people in your meeting. Without it, their voices are missing. Notarie records sound only, not your screen.",
+            screenRow = add("Screen Recording", why: "Records the other people in your meeting, and lets Notarie read speaker names from the meeting window if that is on. Without it, their voices are missing. It is the top list under Screen & System Audio Recording.",
                             button: "Request Access…", action: #selector(screenRecordingButton))
         case .taps:
-            systemAudioRow = add("System Audio Recording", why: "Records the other people in your meeting. Without it, their voices are missing.",
+            systemAudioRow = add("System Audio Recording", why: "Records the other people in your meeting. Without it, their voices are missing. It is the lower list under Screen & System Audio Recording.",
                                  button: "Open System Settings…", action: #selector(systemAudioButton))
         }
         calendarRow = add("Calendar", why: "Reads upcoming meetings so Notarie can offer to record them. Only used with macOS Calendar.",
