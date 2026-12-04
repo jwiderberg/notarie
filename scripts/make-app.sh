@@ -105,6 +105,10 @@ cp "$INFO_PLIST" "$APP_DIR/Contents/Info.plist"
 cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 chmod +x "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 
+# App icon, drawn by scripts/make-icon.swift (run it again after changing it).
+mkdir -p "$APP_DIR/Contents/Resources"
+cp App/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
+
 # The vendored echo canceller's licences travel with the binary (BSD-3 and
 # Apache-2.0 both require it).
 UPSTREAM="Sources/CWebRTCAEC/upstream"
