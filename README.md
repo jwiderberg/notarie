@@ -6,6 +6,10 @@ transcribes it on your Mac with Whisper, labels the speakers and saves the
 transcript as a Markdown file, which can be imported into Obsidian, Claude and
 other tools. The audio stays on your Mac.
 
+Compared with other meeting recorders, Notarie also transcribes your iPhone
+Voice Memos, reads speaker names from the call window and the calendar invite,
+and keeps every transcript as a plain file on your Mac.
+
 ## Features
 
 - Records meetings in any app, without a bot joining the call
@@ -73,17 +77,17 @@ downloaded from Hugging Face on first use. Details are in the
 
 ## Compared with other tools
 
-| | Bot in the call | Call apps | Transcribed | Price | Transcripts kept |
-| --- | --- | --- | --- | --- | --- |
-| Notarie | No | Any | On the Mac; OpenAI with your key if you choose | Free, open source | Markdown files in your folder |
-| [MacWhisper](https://macwhisper.com) | No | Zoom, Teams, Webex and more | On the Mac | Free; meetings and speakers need Pro, €64 once | In the app; exports .md, .txt, .docx and more |
-| [Granola](https://www.granola.ai) | No | Any | In the cloud | Free with 30 days of notes; $14 a month per person | Granola's cloud |
-| [Otter](https://otter.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 300 minutes a month; Pro $8.33 a month, billed yearly | Otter's cloud |
-| [Read AI](https://www.read.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 5 meetings a month; Pro $15 a month, billed yearly | Read AI's cloud |
-| Teams intelligent recap | Built in | Teams only | Microsoft's cloud | Teams Premium $10 or Copilot $30 a month per person | Microsoft 365 |
-| Meet "Take notes for me" | Built in | Meet only | Google's cloud | Workspace Business Standard or higher, for the organiser | Google Docs |
-| [Plaud](https://www.plaud.ai/pages/plaud-ai-plan-pricing) | No, a device | Any, it records the room | In the cloud | Device, then 300 minutes a month free; Pro $8.33 a month, billed yearly | Plaud's cloud |
-| [Pocket](https://heypocket.com) | No, a device | Any, it records the room | In the cloud | Device, standard accuracy free; Pro $19.99 a month, billed yearly | Pocket's cloud |
+| | Bot in the call | Call apps | Transcribed | Price | Transcripts kept | iPhone Voice Memos |
+| --- | --- | --- | --- | --- | --- | --- |
+| Notarie | No | Any | On the Mac; OpenAI with your key if you choose | Free, open source | Markdown files in your folder | Picks them from a list and transcribes them |
+| [MacWhisper](https://macwhisper.com) | No | Zoom, Teams, Webex and more | On the Mac | Free; meetings and speakers need Pro, €64 once | In the app; exports .md, .txt, .docx and more | One at a time, shared to its iPhone app |
+| [Granola](https://www.granola.ai) | No | Any | In the cloud | Free with 30 days of notes; $14 a month per person | Granola's cloud | No |
+| [Otter](https://otter.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 300 minutes a month; Pro $8.33 a month, billed yearly | Otter's cloud | No |
+| [Read AI](https://www.read.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 5 meetings a month; Pro $15 a month, billed yearly | Read AI's cloud | No |
+| Teams intelligent recap | Built in | Teams only | Microsoft's cloud | Teams Premium $10 or Copilot $30 a month per person | Microsoft 365 | No |
+| Meet "Take notes for me" | Built in | Meet only | Google's cloud | Workspace Business Standard or higher, for the organiser | Google Docs | No |
+| [Plaud](https://www.plaud.ai/pages/plaud-ai-plan-pricing) | No, a device | Any, it records the room | In the cloud | Device, then 300 minutes a month free; Pro $8.33 a month, billed yearly | Plaud's cloud | No |
+| [Pocket](https://heypocket.com) | No, a device | Any, it records the room | In the cloud | Device, standard accuracy free; Pro $19.99 a month, billed yearly | Pocket's cloud | No |
 
 Prices as of December 2026.
 
