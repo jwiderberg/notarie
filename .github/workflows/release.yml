@@ -349,7 +349,7 @@ jobs:
 
           SHA-256: \`$SHA\`
 
-          Building from source is still supported and documented in the README. A source build is signed with your own local identity, so macOS treats it as a different app from this download for permission grants.
+          Building from source is still supported and documented in docs/development.md. A source build is signed with your own local identity, so macOS treats it as a different app from this download for permission grants.
           EOF
           cat "$RUNNER_TEMP/notes.md"
 

@@ -144,14 +144,14 @@ Sigstore-signed build-provenance attestation. Only the latest release is
 kept; the workflow deletes the older ones after publishing, and their tags
 stay in the repository.
 
-What that lets you check (commands in the README under "Verify a download"):
+What that lets you check (commands in docs/development.md under "Verify a download"):
 
 - The SHA-256 says the file you hold is the file that was published.
 - `gh attestation verify` says this exact file was produced by this
   repository's release workflow from that commit. The statement is signed by
   GitHub through Sigstore; the repository cannot forge it after the fact.
   Run it with `--source-ref refs/tags/v<version>` and `--signer-workflow
-  jwiderberg/notarie/.github/workflows/release.yml`, as the README shows. That
+  jwiderberg/notarie/.github/workflows/release.yml`, as docs/development.md shows. That
   rules out a file built from a branch or by another workflow.
 - `spctl --assess` says Apple's notary service scanned the binary and that it
   is signed by a Developer ID certificate. The Team ID is in the release notes.

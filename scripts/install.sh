@@ -299,7 +299,7 @@ cat <<EOF
     Importing Voice Memos additionally needs Full Disk Access (macOS never prompts for it).
 
     Until a transcripts folder is chosen, transcripts stay with the recordings under
-    ~/Library/Application Support/$EXECUTABLE_NAME/outbox (see the README, "Where files live").
+    ~/Library/Application Support/$EXECUTABLE_NAME/outbox (see docs/guide.md, "Your transcripts").
 
     Uninstall:  bash scripts/uninstall.sh   (add --dry-run to preview)
 EOF

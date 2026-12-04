@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Engineering rules for working on Notarie (for people and for coding agents).
-README.md is the user-facing description; SECURITY.md is the threat model.
+README.md is the user-facing summary, docs/guide.md the user guide, docs/development.md
+build, verify and release; SECURITY.md is the threat model.
 
 ## What it is
 
