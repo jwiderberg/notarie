@@ -24,7 +24,7 @@ transcript as a Markdown file. The audio stays on your Mac.
 - Saves each transcript as a Markdown file with the meeting details, and a
   JSON file if you want one
 - Can use OpenAI for transcription instead, with your own key
-- Free and open source, needs no account and sends no usage data
+- Needs no account and sends no usage data
 
 ## Requirements
 
