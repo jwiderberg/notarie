@@ -14,8 +14,7 @@ Mac.
 - Records your microphone and the Mac's audio as separate tracks
 - Local transcription with Whisper on the Apple Neural Engine
 - Multilingual: follows a meeting that switches language
-- Speaker recognition: you are "Me", the others "Them (A)", "Them (B)"
-- Speaker names from the calendar invite, the call window or typed in
+- Speaker recognition, with names from the calendar invite, the call window or typed in
 - Optional voice recognition across meetings, confirmed by you each time
 - Offers to record when a calendar meeting with a Zoom, Meet or Teams link starts
 - Echo removal when you take a call on the Mac's speakers
