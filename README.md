@@ -84,12 +84,8 @@ organiser's account, so a guest gets nothing
 
 Then there are the bots: note-taking services that join your meeting as a
 participant, and other people's bots that join yours, sometimes for meetings
-their owner isn't attending. In August 2025 Otter.ai was sued by a man who
-had never had an Otter account; another attendee's bot had recorded him on a
-Zoom call
-([NPR](https://www.npr.org/2025/08/15/g-s1-83087/otter-ai-transcription-class-action-lawsuit)).
-The University of Washington blocked Read AI from its Zoom and Teams because
-the bot was sitting in meetings its own users had skipped
+their owner isn't attending. The University of Washington blocked Read AI from
+its Zoom and Teams because the bot was sitting in meetings its own users had skipped
 ([UW-IT](https://it.uw.edu/guides/security-authentication/read-ai-deactivation/)).
 Teams now puts unregistered bots in a lobby group labelled "Suspected
 threats" and makes the organiser confirm each one
