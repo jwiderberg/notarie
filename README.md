@@ -13,39 +13,51 @@ and keeps every transcript as a plain file on your Mac.
 
 ## Features
 
-- Records meetings in any app without a bot joining the call, so nobody has
-  to let a recorder in and the others see no extra participant
-- Transcribes your iPhone Voice Memos: record a meeting or a conversation on
-  your phone, and once it has synced through iCloud, pick it from a list in
-  Notarie and get a transcript with the speakers told apart
-- Keeps your voice and the other side's apart by recording your microphone
-  and the Mac's sound on separate tracks, so what you said is always marked
-  as yours, even when you talk over each other
-- Transcribes on your Mac with Whisper, which works without an internet
-  connection once the speech model is downloaded
-- Writes each part of a meeting in the language that was spoken, so a call
-  that moves between English and Swedish is not forced into one language
-- Says who said what instead of "Them (A)" and "Them (B)": names come from
-  the calendar invite, the call window (Zoom, Teams, Webex and Meet) or what
-  you type
-- Can recognise voices from earlier meetings if you turn it on, so people you
-  meet often need naming only once; it asks you before it names anyone
+### Recording
+
+- Records meetings in any app. No bot joins the call.
+- Records your microphone and the Mac's sound separately, so your words are
+  marked as yours even when you talk at the same time.
 - Offers to record when a calendar meeting with a Zoom, Meet or Teams link is
-  about to start, so you don't forget to press record
-- Keeps the other side's words out of your part of the transcript when you
-  take a call on the Mac's speakers, where your microphone also picks them up
-- Also transcribes meetings in a room, recorded on the Mac's microphone, and
-  any audio or video file, such as a recording someone sent you
-- Saves each transcript as a Markdown file you can search, open in any notes
-  app or give to an AI tool, with the title, time and calendar link, and the
-  guests, location and invite notes if you want them
-- Can also save a JSON file with every line's speaker and timestamps, so your
-  own scripts can pick up new transcripts, for example to send them to a notes
-  system or a server of your own
-- Can use OpenAI for transcription instead, with your own key and paid to
-  OpenAI directly. It is off until you turn it on in Settings
-- Needs no account and sends no usage data, so there is nothing to sign up
-  for and nothing about how you use it leaves your Mac
+  about to start.
+- Also records meetings in a room on the Mac's microphone.
+
+### Transcription
+
+- Transcribes on your Mac with Whisper. No internet needed once the speech
+  model is downloaded.
+- Handles calls that switch between languages, such as English and Swedish.
+- Removes the other side's voice from your part when you use the Mac's
+  speakers instead of headphones.
+- Can use OpenAI instead, with your own key. Off until you turn it on.
+
+### Speakers
+
+- Labels who said what.
+- Takes names from the calendar invite, the call window (Zoom, Teams, Webex
+  and Meet) or what you type.
+- Can recognise voices from earlier meetings if you turn it on. It asks
+  before naming anyone.
+
+### Voice Memos and files
+
+- Transcribes iPhone Voice Memos. Once a memo has synced through iCloud, pick
+  it from a list in Notarie.
+- Transcribes any audio or video file.
+
+### Transcripts
+
+- Saves each transcript as a Markdown file you can open in any notes app or
+  give to an AI tool.
+- Includes the title, time and calendar link, and optionally the guests,
+  location and invite notes.
+- Can also save a JSON file with each line's speaker and timestamps, for your
+  own scripts.
+
+### Privacy
+
+- No account and no usage data.
+- Audio stays on your Mac unless you use OpenAI.
 
 ## Requirements
 
