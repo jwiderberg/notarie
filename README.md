@@ -85,7 +85,7 @@ downloaded from Hugging Face on first use. Details are in the
 | [Plaud](https://www.plaud.ai/pages/plaud-ai-plan-pricing) | No, a device | Any, it records the room | In the cloud | Device, then 300 minutes a month free; Pro $8.33 a month, billed yearly | Plaud's cloud |
 | [Pocket](https://heypocket.com) | No, a device | Any, it records the room | In the cloud | Device, standard accuracy free; Pro $19.99 a month, billed yearly | Pocket's cloud |
 
-Prices as of December 2026; they change, so check each site.
+Prices as of December 2026.
 
 ## Documentation
 
