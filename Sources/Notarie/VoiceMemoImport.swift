@@ -155,7 +155,7 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
     /// Access pane, where the app is already listed (switched off).
     private let grantAccessButton = NSButton(title: "Open Full Disk Access…", target: nil, action: nil)
     private let refreshButton = NSButton(title: "Refresh", target: nil, action: nil)
-    private let syncButton = NSButton(title: "Sync from iCloud", target: nil, action: nil)
+    private let syncButton = NSButton(title: "Open Voice Memos to Sync", target: nil, action: nil)
     private static let voiceMemosBundleID = "com.apple.VoiceMemos"
     /// The two halves of the status line: what the last load found, and
     /// what the Sync button is up to. Kept apart so a reload never erases
@@ -256,10 +256,7 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
         let hint = NSTextField(wrappingLabelWithString:
-            "Tick the memos to import and fix their titles — iOS names a memo after wherever you were standing. " +
-            (Config.voiceMemoUsesAppleTranscript()
-                ? "Memos recorded on iOS 26 bring Apple's own transcript; older ones are transcribed with the current model."
-                : "Each memo is transcribed with the default model (\(Config.defaultModel().rawValue)), like a Mac recording."))
+            "Select the voice memos to import. You can edit their titles first. Each selected memo will be transcribed using your current transcription setting.")
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         hint.textColor = .secondaryLabelColor
         hint.translatesAutoresizingMaskIntoConstraints = false
@@ -279,11 +276,11 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
 
         refreshButton.target = self
         refreshButton.action = #selector(refreshTapped)
-        refreshButton.toolTip = "The list updates on its own as memos sync; this forces it."
+        refreshButton.toolTip = "Check for newly synced voice memos now."
 
         syncButton.target = self
         syncButton.action = #selector(syncTapped)
-        syncButton.toolTip = "Memos reach this Mac only while Voice Memos is running. Launches it in the background; new memos appear here as they arrive."
+        syncButton.toolTip = "Voice Memos must be running for iCloud memos to download to this Mac."
 
         importButton.target = self
         importButton.action = #selector(importTapped)
@@ -432,14 +429,12 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
             let url = row.memo.fileURL
             let stamp = row.fileStamp
             Task { @MainActor [weak self] in
-                // Informational either way: with the default (STT) policy
-                // it just tells the user the phone had a transcript too.
                 let label: String
                 if let r = try? await VoiceMemoLibrary.appleTranscript(for: url), !r.segments.isEmpty {
-                    let lang = r.language.isEmpty ? "?" : r.language
-                    label = Config.voiceMemoUsesAppleTranscript() ? "Apple (\(lang))" : "STT (Apple \(lang) available)"
+                    let language = Self.languageName(for: r.language)
+                    label = Config.voiceMemoUsesAppleTranscript() ? "Apple Transcript — \(language)" : "Will Be Transcribed"
                 } else {
-                    label = Config.voiceMemoUsesAppleTranscript() ? "needs STT" : "STT"
+                    label = "Will Be Transcribed"
                 }
                 // The rows may have been rebuilt meanwhile: write only if
                 // the row at this index is still the same memo AND the
@@ -452,6 +447,12 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
                                       columnIndexes: IndexSet(integer: 4))
             }
         }
+    }
+
+    private static func languageName(for code: String) -> String {
+        let languageCode = code.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
+        guard !languageCode.isEmpty else { return "Unknown Language" }
+        return Locale.current.localizedString(forLanguageCode: languageCode)?.capitalized ?? "Unknown Language"
     }
 
     private func updateImportButton() {

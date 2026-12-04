@@ -142,9 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .acquired = acquireInstanceLock() {} else {
             let alert = NSAlert()
             switch acquireInstanceLockResult {
-            case .failed(let reason):
-                alert.messageText = "Notarie can't lock its outbox folder."
-                alert.informativeText = reason
+            case .failed:
+                alert.messageText = "Notarie couldn't open its working folder."
+                alert.informativeText = "Quit and reopen Notarie. If this keeps happening, check that you have access to the Notarie folder in Library/Application Support."
             default:
                 alert.messageText = "Notarie is already running."
             }
@@ -511,9 +511,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let slot = try await session.stop()
                 refreshStatusItem()
                 let alert = NSAlert()
-                alert.messageText = "Recording stopped: system audio is gone."
+                alert.messageText = "Recording stopped because call audio was lost."
                 let permission = Self.systemAudioPermissionName(for: engine)
-                alert.informativeText = "The system-audio stream stopped and could not be restarted in 20 attempts — most likely the \(permission) permission was revoked. Transcribing what was captured. Re-grant the permission and start a new recording."
+                alert.informativeText = "Notarie saved what it recorded and will transcribe it now. Check Notarie's access under System Settings › Privacy & Security › \(permission), then start a new recording."
                 alert.alertStyle = .critical
                 alert.addButton(withTitle: "OK")
                 alert.runModal()
@@ -531,7 +531,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // and has its own prompts); this is the way back into the window
         // after closing it early.
         if !Settings.shared.onboardingCompleted {
-            menu.addItem(NSMenuItem(title: "Finish setup…", action: #selector(finishSetup), keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: "Finish Setup…", action: #selector(finishSetup), keyEquivalent: ""))
             menu.addItem(NSMenuItem.separator())
         }
         if session.isRunning {
@@ -559,7 +559,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             // Shows the global shortcut; works from any app, not only here.
             let quick = NSMenuItem(
-                title: "Quick Recording (named by time)",
+                title: "Quick Recording (Named by Time)",
                 action: #selector(quickRecordFromMenu),
                 keyEquivalent: "r"
             )
@@ -597,7 +597,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if pending > 0 {
                 menu.addItem(
                     NSMenuItem(
-                        title: "Retry \(pending) Pending Deliver\(pending == 1 ? "y" : "ies")",
+                        title: pending == 1 ? "Save 1 Transcript Again" : "Save \(pending) Transcripts Again",
                         action: #selector(retryPendingDeliveries),
                         keyEquivalent: "u"
                     )
@@ -617,7 +617,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
         menu.addItem(
             NSMenuItem(
-                title: "Show Outbox in Finder",
+                title: "Show Recordings in Finder",
                 action: #selector(showOutbox),
                 keyEquivalent: "o"
             )
@@ -719,13 +719,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let reading = state.candidates.first(where: { $0.id == state.reading })
         let title: String
         switch state.selection {
-        case .none: title = "Call Window: not read"
-        default: title = "Call Window: \(reading?.label(limit: 40) ?? "none found")"
+        case .none: title = "Meeting Window: Off"
+        default: title = "Meeting Window: \(reading?.label(limit: 40) ?? "None Found")"
         }
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         let sub = NSMenu()
         let automaticFound = state.candidates.first(where: { $0.id == state.automatic })
-        let automatic = NSMenuItem(title: "Automatic (\(automaticFound?.label(limit: 50) ?? "nothing found"))",
+        let automatic = NSMenuItem(title: "Automatic (\(automaticFound?.label(limit: 50) ?? "None Found"))",
                                    action: #selector(selectCallWindow(_:)), keyEquivalent: "")
         automatic.tag = -1
         automatic.state = state.selection == .automatic ? .on : .off
@@ -740,7 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sub.addItem(row)
         }
         if state.candidates.isEmpty {
-            let empty = NSMenuItem(title: "No windows seen yet", action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: "No Meeting Windows Found", action: nil, keyEquivalent: "")
             empty.isEnabled = false
             sub.addItem(empty)
         }
@@ -880,22 +880,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func alertMicStalled() { alertStreamStalled(stream: "microphone") }
 
     private func alertStreamStalled(stream: String) {
-        let device = AudioRoute.defaultInputDeviceName() ?? "unknown"
-        let other = stream == "microphone" ? "System audio is" : "The microphone is"
-        let hint: String
+        let audioName = stream == "microphone" ? "microphone audio" : "call audio"
+        let other = stream == "microphone" ? "Call audio is" : "Microphone audio is"
+        let settingsPath: String
         if stream == "microphone" {
-            hint = "The input is \"\(device)\". Check System Settings → Sound → Input,"
+            settingsPath = "System Settings › Sound › Input"
         } else {
             let permission = Self.systemAudioPermissionName(for: session.systemAudioEngineKind())
-            if session.systemPermissionSuspect() {
-                hint = "The engine delivered only digital zeros before it stalled, which is what a missing \(permission) grant looks like. Check System Settings → Privacy & Security → \(permission),"
-            } else {
-                hint = "Check System Settings → Privacy & Security → \(permission),"
-            }
+            settingsPath = "System Settings › Privacy & Security › \(permission)"
         }
         let alert = NSAlert()
-        alert.messageText = "\(stream.capitalized) stopped"
-        alert.informativeText = "The \(stream) stream stopped delivering audio and hasn't come back after 10 s. The recorder keeps retrying every second; \(other) still being captured. \(hint) or stop and start a new recording."
+        alert.messageText = "\(audioName.prefix(1).uppercased() + audioName.dropFirst()) stopped"
+        alert.informativeText = "Notarie is trying to reconnect it. \(other) still being recorded. Check \(settingsPath), or stop and start a new recording."
         alert.alertStyle = .critical
         alert.addButton(withTitle: "Keep Recording")
         alert.addButton(withTitle: "Stop")
@@ -912,9 +908,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A capture file refused data (disk full, writer error). Restarting the
     /// stream can't fix the file; the user has to stop and start again.
     private func alertWriterFailure(stream: String) {
+        let audioName = stream == "microphone" ? "microphone audio" : "call audio"
         let alert = NSAlert()
-        alert.messageText = "Recording file error"
-        alert.informativeText = "The \(stream) capture file is refusing data (disk full, or a writer error — see Console). Audio from now on is NOT being saved for that stream. Stop this recording and start a new one; check free disk space first."
+        alert.messageText = "Notarie can't save \(audioName)"
+        alert.informativeText = "Stop this recording, check that your Mac has free storage, then start a new recording. Audio from this point may be missing."
         alert.alertStyle = .critical
         alert.addButton(withTitle: "Stop")
         alert.addButton(withTitle: "Keep Going")
@@ -924,12 +921,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func alertMicDigitalSilence(since: Date) {
-        let device = AudioRoute.defaultInputDeviceName() ?? "unknown"
-        let minutes = Int(Date().timeIntervalSince(since) / 60)
+    private func alertMicDigitalSilence(since _: Date) {
         let alert = NSAlert()
-        alert.messageText = "Microphone has gone silent"
-        alert.informativeText = "The mic input \"\(device)\" has delivered pure digital silence for \(minutes) min — not a quiet room, a dead input. Your side of the meeting is not being captured. Check System Settings → Sound → Input (switch to the built-in mic if in doubt); the recorder picks the change up automatically. System audio is still being captured."
+        alert.messageText = "Your microphone is no longer recording sound"
+        alert.informativeText = "Check System Settings › Sound › Input and choose a working microphone. Call audio is still being recorded."
         alert.alertStyle = .critical
         alert.addButton(withTitle: "Keep Recording")
         alert.addButton(withTitle: "Stop")
@@ -1034,35 +1029,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var silent: [String] = []
             let micSilent = !session.micHasSignal()
             let systemSilent = !session.systemHasSignal()
-            if micSilent { silent.append("microphone") }
-            if systemSilent { silent.append("system audio") }
+            if micSilent { silent.append("microphone audio") }
+            if systemSilent { silent.append("call audio") }
             guard !silent.isEmpty else { return }
 
             let which = silent.joined(separator: " and ")
-            let verb = silent.count > 1 ? "streams have" : "stream has"
             // When the MIC is the silent one, name the input device — the
             // usual cause is the default input having switched to a device
             // that delivers silence (an iPhone Continuity mic while you're on
             // a call, a virtual device), which the user can fix in Sound prefs.
-            var micHint = ""
+            var checks: [String] = []
             if micSilent, let device = AudioRoute.defaultInputDeviceName() {
-                micHint = " The mic input is \"\(device)\""
-                    + (AudioRoute.defaultInputLooksRisky()
-                       ? " — that's likely capturing silence; switch the input to your built-in mic in System Settings → Sound and re-record."
-                       : ".")
+                checks.append("the selected microphone (\(device)) under System Settings › Sound › Input")
+            } else if micSilent {
+                checks.append("the selected microphone under System Settings › Sound › Input")
             }
-            var systemHint = ""
             if systemSilent {
                 let permission = Self.systemAudioPermissionName(for: session.systemAudioEngineKind())
-                if session.systemPermissionSuspect() {
-                    systemHint = " The system audio engine delivered only digital zeros, which is what a missing \(permission) grant looks like. Check System Settings → Privacy & Security → \(permission)."
-                } else {
-                    systemHint = " Check System Settings → Privacy & Security → \(permission) and make sure audio is playing."
-                }
+                checks.append("Notarie's access under System Settings › Privacy & Security › \(permission)")
             }
             let alert = NSAlert()
             alert.messageText = "No \(which) detected"
-            alert.informativeText = "15s in, the \(which) \(verb) captured only silence.\(systemHint) Recording continues; a stream that stays silent won't appear in the transcript.\(micHint)"
+            alert.informativeText = "Notarie hasn't detected any \(which) after 15 seconds. Check \(checks.joined(separator: " and ")). You can keep recording or stop and try again."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Keep Recording")
             alert.addButton(withTitle: "Stop")
@@ -1343,13 +1331,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     await transcribeAndDeliver(slot: result.slot, title: result.meta.title)
                 }
             } catch {
-                failures.append("\(item.title): \(error)")
+                failures.append("\(item.title): \(userMessage(for: error))")
             }
         }
         refreshStatusItem()
         if !failures.isEmpty {
             let alert = NSAlert()
-            alert.messageText = failures.count == picked.count ? "Import failed." : "Some memos could not be imported."
+            alert.messageText = failures.count == picked.count ? "Import Failed" : "Some Voice Memos Couldn't Be Imported"
             alert.informativeText = failures.joined(separator: "\n")
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
@@ -1424,13 +1412,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 await transcribeAndDeliver(slot: result.slot, title: result.meta.title)
             } catch {
-                failures.append("\(item.url.lastPathComponent): \(error)")
+                failures.append("\(item.url.lastPathComponent): \(userMessage(for: error))")
             }
         }
         refreshStatusItem()
         if !failures.isEmpty {
             let alert = NSAlert()
-            alert.messageText = failures.count == picked.count ? "Import failed." : "Some files could not be imported."
+            alert.messageText = failures.count == picked.count ? "Import Failed" : "Some Files Couldn't Be Imported"
             alert.informativeText = failures.joined(separator: "\n")
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
@@ -1476,11 +1464,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let applicable = SinkDispatcher.activeSinks().filter { $0.applies(to: meta) }
         guard !applicable.isEmpty else { return ("◯", "transcribed") }
         let pending = applicable.filter { !meta.isDelivered(to: $0.id) }
-        guard !pending.isEmpty else { return ("✓", "delivered") }
-        let names = pending.map(\.displayName).joined(separator: ", ")
+        guard !pending.isEmpty else { return ("✓", "saved") }
         let attempts = pending.map { meta.attempt(for: $0.id).attempt_count }.max() ?? 0
-        if attempts > 0 { return ("⚠", "delivery failed: \(names) (\(attempts))") }
-        return ("⤴", "pending: \(names)")
+        let destination = transcriptDestinationName()
+        if attempts > 0 { return ("⚠", "couldn't be saved to \(destination)") }
+        return ("⤴", "waiting to be saved to \(destination)")
     }
 
     private func makeRecordingSubmenu(slot: OutboxSlot, meta: RecordingMeta?, statusLabel: String) -> NSMenu {
@@ -1488,7 +1476,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fm = FileManager.default
 
         var headerBits = [statusLabel]
-        if let model = meta?.transcription?.model { headerBits.append(model) }
+        if let provenance = meta?.transcription {
+            if provenance.engine == VoiceMemoImporter.appleEngine {
+                headerBits.append("Apple Transcript")
+            } else if let model = TranscriptionModel(rawValue: provenance.model) {
+                headerBits.append(model.displayName)
+            }
+        }
         let header = NSMenuItem(title: headerBits.joined(separator: " · "), action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
@@ -1500,7 +1494,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(item)
             // Transcripts from before results.json have nothing to rebuild from.
             let canName = fm.fileExists(atPath: SlotResults.url(in: slot).path)
-            let speakers = NSMenuItem(title: canName ? "Speakers…" : "Speakers… (re-transcribe first)",
+            let speakers = NSMenuItem(title: canName ? "Speakers…" : "Speakers… (Transcribe Again First)",
                                       action: canName ? #selector(showSpeakers(_:)) : nil, keyEquivalent: "")
             speakers.target = self
             speakers.representedObject = slot.slug
@@ -1511,7 +1505,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // A pruned local-only slot keeps only its transcript: nothing to re-run.
         if slot.hasAudio {
-            let retranscribe = NSMenuItem(title: "Re-transcribe with…", action: nil, keyEquivalent: "")
+            let retranscribe = NSMenuItem(title: "Transcribe Again", action: nil, keyEquivalent: "")
             let modelMenu = NSMenu()
             let currentModel = meta?.transcription?.model
             // A cloud model sends the audio to OpenAI: offered only while
@@ -1530,7 +1524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if let meta, SinkDispatcher.isReady(slot), !SinkDispatcher.pendingSinks(for: meta).isEmpty {
-            let item = NSMenuItem(title: "Retry Delivery", action: #selector(retryDeliveryOne(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: "Save Again", action: #selector(retryDeliveryOne(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = slot.slug
             menu.addItem(item)
@@ -1575,7 +1569,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let outcomes = await deliverPending(slot: slot, ignoringSchedule: true)
             refreshStatusItem()
             if let failed = outcomes.first(where: { !$0.succeeded }), let error = failed.error {
-                presentError("Delivery failed: \(failed.sinkName)", error: error)
+                let title = (try? Outbox.readMeta(from: slot.metaURL))?.title ?? "Untitled Recording"
+                presentError("“\(title)” couldn't be saved to \(transcriptDestinationName()).", error: error)
             }
         }
     }
@@ -1839,23 +1834,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             let slots = SinkDispatcher.pendingSlots()
             guard !slots.isEmpty else { return }
-            var delivered = 0
+            var saved = 0
             var failures: [String] = []
             for slot in slots {
                 let outcomes = await self.deliverPending(slot: slot, ignoringSchedule: true)
                 let failed = outcomes.filter { !$0.succeeded }
-                if !outcomes.isEmpty && failed.isEmpty { delivered += 1 }
+                if !outcomes.isEmpty && failed.isEmpty { saved += 1 }
                 let meta = try? Outbox.readMeta(from: slot.metaURL)
-                for outcome in failed {
-                    let attempt = meta?.attempt(for: outcome.sinkID).attempt_count ?? 0
-                    failures.append("\(slot.slug) → \(outcome.sinkName) (attempt \(attempt))")
+                for _ in failed {
+                    let meetingTitle = meta?.title ?? "Untitled Recording"
+                    failures.append("“\(meetingTitle)” couldn't be saved to \(transcriptDestinationName()).")
                 }
             }
             refreshStatusItem()
             let alert = NSAlert()
-            alert.messageText = "Delivery retry complete"
-            alert.informativeText = "Delivered \(delivered) of \(slots.count)."
-                + (failures.isEmpty ? "" : "\n\nFailed:\n" + failures.prefix(5).joined(separator: "\n"))
+            alert.messageText = "Finished Saving Transcripts"
+            alert.informativeText = "Saved \(saved) of \(slots.count)."
+                + (failures.isEmpty ? "" : "\n\nCouldn't save:\n" + failures.prefix(5).joined(separator: "\n"))
             alert.alertStyle = failures.isEmpty ? .informational : .warning
             alert.addButton(withTitle: "OK")
             alert.runModal()
@@ -1866,6 +1861,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let url = Outbox.rootURL
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         NSWorkspace.shared.open(url)
+    }
+
+    private func transcriptDestinationName() -> String {
+        Config.transcriptsFolderURL()?.lastPathComponent ?? "the transcripts folder"
     }
 
 
@@ -1893,7 +1892,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         field.placeholderString = "Q3 planning sync"
 
         guard !events.isEmpty else {
-            alert.informativeText = "Title for this meeting (used for the outbox folder name):"
+            alert.informativeText = "Enter a title for this meeting."
             alert.accessoryView = field
             alert.window.initialFirstResponder = field
             guard alert.runModal() == .alertFirstButtonReturn else { return nil }
@@ -1901,7 +1900,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return StartChoice(title: title.isEmpty ? "untitled" : title, tag: nil)
         }
 
-        alert.informativeText = "Attach a calendar event (or leave as manual), and/or set a title:"
+        alert.informativeText = "Choose a calendar event, or enter a different title."
         let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: width, height: 26))
         popup.addItem(withTitle: "No calendar event (manual)")
         for event in events {
@@ -1931,10 +1930,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func presentError(_ message: String, error: Error) {
         let alert = NSAlert()
         alert.messageText = message
-        alert.informativeText = String(describing: error)
+        alert.informativeText = userMessage(for: error) + technicalDetail(for: error)
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")
         alert.runModal()
+    }
+
+    /// The error itself under the plain sentence, for the cases that get only
+    /// a general one, so a failure can still be told apart (it may name a
+    /// file on this Mac; the alert is only shown to its user).
+    private func technicalDetail(for error: Error) -> String {
+        switch error {
+        case is AudioFileImporter.ImportError, is VoiceMemoImporter.ImportError, is VoiceMemoLibraryError,
+             is ConfigError, is CancellationError, is VoiceStoreError:
+            return ""
+        default:
+            return "\n\nDetails: \(error)"
+        }
+    }
+
+    private func userMessage(for error: Error) -> String {
+        switch error {
+        case is RecordingSessionError:
+            return "Notarie couldn't change the recording state. Quit and reopen Notarie, then try again."
+        case is MicCaptureError, is SystemAudioCaptureError, is SystemAudioTapError,
+             is PaddedCAFWriter.OpenError, is CoreAudioHAL.Failure:
+            return "Notarie couldn't record audio. Check its audio permissions and your Mac's free storage, then try again."
+        case let error as TranscriptionJob.JobError:
+            switch error {
+            case .noAudio:
+                return "No audio is available for this recording."
+            case .cloudRefusedForLocalOnly:
+                return "This recording is set to stay on this Mac. Choose an on-device model and try again."
+            case .badSegmentTimes:
+                return "Notarie couldn't read the timing in this transcript. Transcribe the recording again."
+            case .noResults:
+                return "Transcribe this recording again before changing its speaker names."
+            }
+        case is Transcriber.TranscriberError, is CloudTranscriberError,
+             is AudioExportError, is EchoCanceller.EchoError:
+            return "Notarie couldn't transcribe this recording. Check your connection if you chose OpenAI, then try again."
+        case is ConfigError:
+            return "Add your OpenAI API key in Settings › Cloud, then try again."
+        case let error as AudioFileImporter.ImportError:
+            switch error {
+            case .noAudioTrack:
+                return "This file has no audio track. Choose another file."
+            case .unreadable:
+                return "This file couldn't be opened as audio. Check the file and try again."
+            }
+        case let error as VoiceMemoImporter.ImportError:
+            switch error {
+            case .notDownloaded:
+                return "This voice memo hasn't finished syncing from iCloud. Open it in Voice Memos on this Mac, then try again."
+            }
+        case let error as VoiceMemoLibraryError:
+            switch error {
+            case .libraryNotFound:
+                return "Notarie couldn't find the Voice Memos library. Open Voice Memos and check that iCloud sync is on."
+            case .accessDenied:
+                return "Allow Notarie under System Settings › Privacy & Security › Full Disk Access, then reopen it."
+            case .sqlite, .transcriptUnreadable:
+                return "Notarie couldn't read the Voice Memos library. Open Voice Memos, wait for syncing to finish, then try again."
+            }
+        case let error as VoiceStoreError:
+            return error.description
+        case is KeychainError, is SettingsError:
+            return "Notarie couldn't read or save its settings. Quit and reopen Notarie, then try again."
+        case is EventKitCalendarError:
+            return "Calendar access isn't available. Allow Notarie under System Settings › Privacy & Security › Calendars, then try again."
+        case is CancellationError:
+            return "The operation was cancelled."
+        default:
+            return "Try again. If the problem continues, quit and reopen Notarie."
+        }
     }
 
     // MARK: Icons

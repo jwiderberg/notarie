@@ -157,8 +157,8 @@ final class SpeakersWindowController: NSWindowController, NSWindowDelegate {
         let cancel = ActionButton.make("Cancel") { [weak self] in self?.close() }
         cancel.keyEquivalent = "\u{1b}"
         let note = voices.isEmpty
-            ? "This transcript has no voices that can be named. In a long cloud transcription the letters start over in each part; re-transcribe it with a local model to name its speakers."
-            : "Saving rewrites the transcript and delivers it again. Leave a name empty to keep the label on the left."
+            ? "Speaker names aren't available for this transcript. Transcribe it again using an on-device model, then reopen this window."
+            : "Saving updates the speaker names in the transcript and saves the updated version to your transcript folder. Leave a name empty to keep the label on the left."
         var rows: [NSView] = [grid]
         // So a wrong match is easy to see.
         if !voices.isEmpty, !events.isEmpty {
@@ -294,7 +294,7 @@ final class VoicesWindowController: NSWindowController, NSWindowDelegate {
         sides.spacing = 24
         sides.alignment = .top
         sides.distribution = .fillEqually
-        var views: [NSView] = [heading("Is this the same person?" + (left > 1 ? "  (\(left) to check)" : "")), sides]
+        var views: [NSView] = [heading("Is the same person speaking in both clips?" + (left > 1 ? "  (\(left) to check)" : "")), sides]
         let named = data.name(of: q.a) ?? data.name(of: q.b)
         if named == nil {
             if nameFieldQuestion != pair { nameField.stringValue = "" }
@@ -325,7 +325,7 @@ final class VoicesWindowController: NSWindowController, NSWindowDelegate {
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         let others = sample.personID.map { data.samples(of: $0).count - 1 } ?? 0
         var about = "\(sample.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(spokenTime(sample.seconds))"
-        if others > 0 { about += " · linked to \(others) more" }
+        if others > 0 { about += " · also appears in \(others) other recording\(others == 1 ? "" : "s")" }
         let recording = secondary(sample.title)
         for label in [title, recording] {
             label.lineBreakMode = .byTruncatingTail
@@ -372,7 +372,11 @@ final class VoicesWindowController: NSWindowController, NSWindowDelegate {
             }
         }
         menu.menu?.addItem(.separator())
-        add("Ask Again (drops Different and Not Sure answers)") { [weak self] in self?.change { $0.askAgain(about: id) } }
+        let reviewAgain = ClosureMenuItem(title: "Review This Person Again") { [weak self] in
+            self?.change { $0.askAgain(about: id) }
+        }
+        reviewAgain.toolTip = "Clears earlier ‘Different’ and ‘Not Sure’ answers for this person."
+        menu.menu?.addItem(reviewAgain)
         let forget = ActionButton.make("Forget…") { [weak self] in
             guard let self, confirm("Forget \(person.name ?? "this voice")?", "Their voiceprints are deleted and can't be brought back. Names already in transcripts stay.", "Forget") else { return }
             change { $0.forget(id) }
@@ -397,7 +401,7 @@ final class VoicesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func forgetAll() {
-        guard confirm("Forget all voices?", "Every voiceprint, link and answer is deleted and can't be brought back. Names already in transcripts stay.\(Config.recognizeVoices() ? " Voice comparison stays on: turn it off in Settings › Transcription to keep new voices from being stored." : "")", "Forget All") else { return }
+        guard confirm("Forget all voices?", "Notarie will forget all saved voice matches and voiceprints. Speaker names already written in transcripts will not change. This can't be undone.\(Config.recognizeVoices() ? " Voice comparison stays on: turn it off in Settings › Transcription to keep new voices from being stored." : "")", "Forget All") else { return }
         Task { @MainActor in
             undo = nil
             do { try store.forgetAll() } catch { NSAlert(error: error).runModal() }

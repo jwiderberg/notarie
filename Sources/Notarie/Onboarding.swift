@@ -169,13 +169,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     /// Settings while this window is open; so it is set each time the step
     /// is shown (refresh), not once when the window is created.
     private func systemAudioExplanationText() -> String {
-        let engine = Permissions.systemAudioEngine
-        switch engine {
-        case .sck:
-            return "The other side of the call — any app playing through your speakers or headphones — is captured with \(engine.displayName). macOS files that under Privacy & Security › Screen & System Audio Recording. Only audio is used; no image of your screen is ever saved."
-        case .taps:
-            return "The other side of the call — any app playing through your speakers or headphones — is captured with a \(engine.displayName). macOS files that under Privacy & Security › Screen & System Audio Recording, as System Audio Recording Only."
-        }
+        "Notarie records audio played by meeting apps. Allow access under System Settings › Privacy & Security › Screen & System Audio Recording. Notarie records audio only, never your screen."
     }
 
     private func buildSystemAudio() -> NSView {
@@ -193,7 +187,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         cloudTitle.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         keyField.placeholderString = "OpenAI API key (sk-…)"
         keyField.widthAnchor.constraint(equalToConstant: 300).isActive = true
-        let cloudNote = SettingsUI.note("With a key, OpenAI's diarizing model is offered next to the local ones. Audio is sent to OpenAI only when a cloud model is chosen. The key is kept in your login Keychain.", width: 520)
+        let cloudNote = SettingsUI.note("With an API key, you can choose an OpenAI model that transcribes the meeting and tells speakers apart. Audio is sent to OpenAI only when you choose it. The key is kept in your login Keychain.", width: 520)
 
         let calendarTitle = NSTextField(labelWithString: "Calendar")
         calendarTitle.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
@@ -209,7 +203,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         calendarPopup.action = #selector(calendarChanged)
         calendarGrantButton.target = self
         calendarGrantButton.action = #selector(grantCalendar)
-        let calendarNote = SettingsUI.note("macOS Calendar reads the accounts in the Calendar app, and offers to record meetings that have a Zoom, Meet or Teams link.", width: 520)
+        let calendarNote = SettingsUI.note("Notarie can read upcoming events from the Calendar app and offer to record meetings with Zoom, Meet, or Teams links.", width: 520)
         return SettingsUI.vstack([
             heading, NSView.spacer(4),
             cloudTitle, keyField, cloudNote, keyMessage, NSView.spacer(4),

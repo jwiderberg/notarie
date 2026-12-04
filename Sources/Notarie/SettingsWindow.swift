@@ -47,8 +47,8 @@ struct PermissionStatus {
 extension SystemAudioEngineKind {
     var displayName: String {
         switch self {
-        case .sck: return "ScreenCaptureKit (needs Screen Recording)"
-        case .taps: return "Core Audio process tap (needs System Audio Recording)"
+        case .sck: return "Screen Recording (try this if the other side is silent)"
+        case .taps: return "System Audio Recording (default)"
         }
     }
 }
@@ -310,8 +310,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let languagesMessage = SettingsUI.messageLabel()
     private let marginField = SettingsUI.numberField()
     private let marginMessage = SettingsUI.messageLabel()
-    private let diarizeCheckbox = NSButton(checkboxWithTitle: "Separate the other speakers (local diarizer)", target: nil, action: nil)
-    private let voicesCheckbox = NSButton(checkboxWithTitle: "Ask about voices across recordings", target: nil, action: nil)
+    private let diarizeCheckbox = NSButton(checkboxWithTitle: "Tell different speakers apart", target: nil, action: nil)
+    private let voicesCheckbox = NSButton(checkboxWithTitle: "Recognise voices from earlier recordings", target: nil, action: nil)
     private let callWindowCheckbox = NSButton(checkboxWithTitle: "Read the call window for names", target: nil, action: nil)
     private let detailsCheckbox = NSButton(checkboxWithTitle: "Full meeting details: attendees, location and invite notes", target: nil, action: nil)
     private let jsonCheckbox = NSButton(checkboxWithTitle: "Also write a JSON file beside each transcript", target: nil, action: nil)
@@ -441,22 +441,22 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         folderOffButton.target = self
         folderOffButton.action = #selector(turnFolderOff)
         form.row(nil, [choose, folderRevealButton, folderOffButton])
-        form.under(SettingsUI.note("Each finished transcript is written there as a Markdown file. \(SettingsUI.appName) only adds or updates files there, never deletes. Off = transcripts stay in the app's outbox only."))
+        form.under(SettingsUI.note("Each finished transcript is written there as a Markdown file. \(SettingsUI.appName) only adds or updates files there, never deletes. If this is off, Notarie keeps a working copy inside the app."))
         form.under(folderMessage)
         detailsCheckbox.target = self
         detailsCheckbox.action = #selector(detailsToggled)
         form.row("In the file:", detailsCheckbox)
-        form.under(SettingsUI.note("Off = the title, the times and the calendar event's link. On, a meeting recorded from a calendar event also gets its attendees (names and email addresses), its location and the invite's notes. Applies to transcripts written from now on."))
+        form.under(SettingsUI.note("By default, transcripts include the title, time, and calendar link. Turn this on to also include attendees, location, and invitation notes. Applies to transcripts written from now on."))
         jsonCheckbox.target = self
         jsonCheckbox.action = #selector(jsonToggled)
         form.row(nil, jsonCheckbox)
-        form.under(SettingsUI.note("For scripts and other tools: the same meeting with timed segments, the invite's guests and the transcription engine. Turning it on writes one for every transcript still in the outbox."))
+        form.under(SettingsUI.note("For scripts and other tools: the same meeting with timed segments, the invite's guests and the transcription model. Turning it on writes one for every transcript Notarie still has."))
         form.gap()
 
         keepDaysField.target = self
         keepDaysField.action = #selector(keepDaysChanged)
         form.row("Keep audio:", [keepDaysField, NSTextField(labelWithString: "days (0 = forever)")])
-        form.under(SettingsUI.note("Then the audio is deleted. Transcripts in the folder are never touched; the outbox copy of a transcript goes with its audio once it is in the folder."))
+        form.under(SettingsUI.note("Then the audio is deleted. Transcripts in the folder are never touched; Notarie's working copy goes with its audio once it is in the folder."))
         form.under(keepDaysMessage)
 
         autoStopField.target = self
@@ -606,15 +606,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
         enginePopup.target = self
         enginePopup.action = #selector(engineChanged)
-        form.row("System audio engine:", enginePopup)
-        form.under(SettingsUI.note("How the other side of a call is captured. The process tap needs only the System Audio Recording grant; ScreenCaptureKit needs Screen Recording. Takes effect on the next recording."))
+        form.row("Call audio:", enginePopup)
+        form.under(SettingsUI.note("Choose the permission Notarie uses to record the other side of a call. Takes effect on the next recording."))
         form.gap(6)
 
         languagesField.target = self
         languagesField.action = #selector(languagesChanged)
         languagesField.placeholderString = BuildFlavor.languagesPlaceholder
-        form.row("Languages:", [languagesField, NSTextField(labelWithString: "primary first")])
-        form.under(SettingsUI.note("Auto-detection picks among these. Use the menubar's Language menu to pin one."))
+        form.row("Languages to detect:", languagesField)
+        form.under(SettingsUI.note("List the languages you use most often. Put your usual language first. Use the menubar's Language menu to choose one language."))
         form.under(languagesMessage)
 
         marginField.target = self
@@ -632,7 +632,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         voicesCheckbox.target = self
         voicesCheckbox.action = #selector(voicesToggled)
         form.row(nil, voicesCheckbox)
-        form.under(SettingsUI.note("Asks whether voices in two recordings are the same person (menu › Voices…). Keeps an encrypted voiceprint of each speaker on this Mac."))
+        form.under(SettingsUI.note("Compares speakers between recordings so you can confirm when the same person appears again (menu › Voices…)."))
         form.row(nil, callWindowCheckbox)
         form.under(SettingsUI.note("Reads the Zoom, Teams or Meet window every 2 seconds while recording: the names on the tiles, who is highlighted as speaking, and live captions. Needs Screen Recording. Only the text is kept, on this Mac."))
         echoCheckbox.target = self
@@ -647,7 +647,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         form.gap(6)
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("bundleID"))
-        column.title = "Bundle ID"
+        column.title = "App Identifier (Advanced)"
         column.isEditable = true
         column.width = SettingsUI.controlColumnWidth - 20
         excludedTable.addTableColumn(column)
@@ -807,7 +807,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         alert.informativeText = """
         From now on, \(SettingsUI.appName) stores a voiceprint of the speakers it separates in each recording it transcribes on this Mac, including people you haven't named. It uses them only to ask you which voices are the same person. Nobody is named automatically.
 
-        Voiceprints are encrypted and stay on this Mac: they are not added to transcripts, uploaded or backed up. Unnamed ones are removed when the app deletes the recording's audio after the retention period; named ones stay until you choose Forget in the Voices window. Turning this off stops new ones but keeps those already stored. Local-only recordings are left out.
+        Voiceprints are encrypted and stay on this Mac: they are not added to transcripts, uploaded or backed up. Unnamed ones are removed when the app deletes the recording's audio after the retention period; named ones stay until you choose Forget in the Voices window. Turning this off stops new ones but keeps those already stored.
 
         Voiceprints are biometric data. In many places, especially for work calls, you need the explicit consent of everyone recorded. Turn this on only if you have it.
         """
@@ -904,7 +904,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         guard excludedIDs.indices.contains(row), let value = object as? String else { return }
         let trimmed = value.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty && (trimmed.contains(where: \.isWhitespace) || trimmed.contains(",")) {
-            SettingsUI.show(excludedMessage, error: "A bundle ID has no spaces or commas, e.g. com.example.audio-tool.")
+            SettingsUI.show(excludedMessage, error: "An app identifier has no spaces or commas. For example, com.example.app.")
             return
         }
         excludedIDs[row] = trimmed
@@ -918,7 +918,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         cloudCheckbox.target = self
         cloudCheckbox.action = #selector(cloudToggled)
         form.row("Cloud:", cloudCheckbox)
-        form.under(SettingsUI.note("Offers OpenAI's gpt-4o-transcribe-diarize as a model (default or Re-transcribe). Audio is sent to OpenAI only when a cloud model is chosen; the local models never leave this Mac."))
+        form.under(SettingsUI.note("Adds an OpenAI transcription option. Audio is sent to OpenAI only when you choose it."))
         form.gap()
 
         keyField.placeholderString = "sk-…"
@@ -1023,13 +1023,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             let status = (response as? HTTPURLResponse)?.statusCode ?? -1
             settingsWindowLog.notice("openai key test: HTTP \(status, privacy: .public)")
             switch status {
-            case 200: return (true, status, "OK — the key works (HTTP 200).")
-            case 401: return (false, status, "Rejected: the key is invalid or revoked (HTTP 401).")
-            case 429: return (false, status, "The key works but is rate-limited or out of credit (HTTP 429).")
-            default: return (false, status, "OpenAI answered HTTP \(status).")
+            case 200: return (true, status, "The API key works.")
+            case 401: return (false, status, "OpenAI rejected this API key. Check that it is current.")
+            case 429: return (false, status, "The key works, but the OpenAI account has reached a usage or billing limit.")
+            default: return (false, status, "OpenAI answered with error \(status). Try again later.")
             }
         } catch {
-            return (false, nil, "Couldn't reach OpenAI: \(error.localizedDescription)")
+            return (false, nil, "Couldn't reach OpenAI. Check your internet connection and try again.")
         }
     }
 
@@ -1221,10 +1221,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
                      button: "Request Access…", action: #selector(microphoneButton))
         switch Permissions.systemAudioEngine {
         case .sck:
-            screenRow = add("Screen Recording", why: "The other side of the call is captured with ScreenCaptureKit, which macOS files under Screen & System Audio Recording. Only audio is used; no screen image is ever saved.",
+            screenRow = add("Screen Recording", why: "Records the other people in your meeting. If this access is off, their voices will be missing. Notarie records audio only, never your screen.",
                             button: "Request Access…", action: #selector(screenRecordingButton))
         case .taps:
-            systemAudioRow = add("System Audio Recording", why: "The other side of the call is captured with a Core Audio process tap. macOS has no way to ask whether it's granted; the first recording shows it (a denied tap records silence).",
+            systemAudioRow = add("System Audio Recording", why: "Records the other people in your meeting. If this access is off, their voices will be missing.",
                                  button: "Open System Settings…", action: #selector(systemAudioButton))
         }
         calendarRow = add("Calendar", why: "Only for the macOS Calendar source: reads upcoming meetings so you're offered to record them.",

@@ -266,7 +266,7 @@ extension SettingSpec where Value == String? {
 enum Setting {
     static let transcriptsFolderPath: SettingSpec<String?> = .path(
         .transcriptsFolderPath, env: "TRANSCRIPTS_DIR",
-        "Folder that finished transcripts are written to as Markdown. Unset = transcripts stay in the app's outbox.")
+        "Folder that finished transcripts are written to as Markdown. If unset, Notarie keeps a working copy inside the app.")
     static let recordingsKeepDays: SettingSpec<Int> = .count(
         .recordingsKeepDays, env: "RECORDINGS_KEEP_DAYS", default: 30,
         "Days to keep recorded audio (0 = keep forever). A transcript not yet written to the folder is never pruned.")
@@ -311,10 +311,10 @@ enum Setting {
         "Apps whose audio is kept out of the system (\"Them\") track.")
     static let systemAudioEngine: SettingSpec<SystemAudioEngineKind> = .choice(
         .systemAudioEngine, env: "SYSTEM_AUDIO_ENGINE", default: BuildFlavor.defaultSystemAudioEngine,
-        "System-audio capture: taps (Core Audio process tap, needs only System Audio Recording) or sck (ScreenCaptureKit, needs Screen Recording).")
+        "The permission used to record call audio: System Audio Recording or Screen Recording.")
     static let diarizeEnabled: SettingSpec<Bool> = .bool(
         .diarizeEnabled, env: "DIARIZE", default: true,
-        "Split the \"Them\" stream into distinct speakers with the local diarizer.")
+        "Tell different speakers apart in recordings made on this Mac.")
     static let macCalendars: SettingSpec<[String]> = .list(
         .macCalendars, env: nil, default: [], lowercase: false, emptyIsDefault: true,
         display: { $0.isEmpty ? "(all)" : "\($0.count) chosen" },

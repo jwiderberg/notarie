@@ -68,10 +68,10 @@ enum TranscriptionModel: String, CaseIterable, Codable, Sendable {
     /// Human-readable label for the re-transcribe menu.
     var displayName: String {
         switch self {
-        case .turbo:        return "Large v3 Turbo — local, fast, lower accuracy"
-        case .largeV3:      return "Large v3 — local, best local accuracy (default)"
-        case .medium:       return "Medium — local, fastest, lower accuracy"
-        case .openAIDiarize: return "GPT-4o Transcribe Diarize — cloud, highest accuracy"
+        case .turbo:         return "Large v3 Turbo (on this Mac, faster)"
+        case .largeV3:       return "Large v3 (on this Mac, most accurate, default)"
+        case .medium:        return "Medium (on this Mac, fastest, least accurate)"
+        case .openAIDiarize: return "OpenAI (cloud, tells speakers apart)"
         }
     }
 
