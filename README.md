@@ -1,7 +1,5 @@
 # Notarie
 
-Record and transcribe your meetings on your Mac. No bots join the call.
-
 Notarie is a free, open-source menu bar app. It records any online meeting
 (Zoom, Teams, Meet, Webex, Slack, FaceTime or a call in a browser),
 transcribes it locally with Whisper, labels the speakers and saves the
