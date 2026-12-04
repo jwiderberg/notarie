@@ -147,7 +147,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func buildWelcome() -> NSView {
-        let intro = paragraph("\(SettingsUI.appName) records your meetings and transcribes them on this Mac. It records your microphone and the sound of the call, and only when you start a recording or say yes to a calendar prompt. You will find it in the menu bar.")
+        let intro = paragraph("\(SettingsUI.appName) records and transcribes your meetings on this Mac. It only records when you start a recording from the microphone icon in the menu bar.")
         let question = NSTextField(labelWithString: "Where should transcripts go?")
         question.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         folderLabel.lineBreakMode = .byTruncatingMiddle
