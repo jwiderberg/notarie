@@ -64,6 +64,21 @@ by default, encrypted and never leave the Mac. The speech models are
 downloaded from Hugging Face on first use. Details are in the
 [user guide](docs/guide.md#privacy) and [SECURITY.md](SECURITY.md).
 
+## Compared with other tools
+
+| | Bot in the call | Call apps | Transcribed | Price | Transcripts kept |
+| --- | --- | --- | --- | --- | --- |
+| Notarie | No | Any | On the Mac; OpenAI with your key if you choose | Free, open source | Markdown files in your folder |
+| [MacWhisper](https://macwhisper.com) | No | Zoom, Teams, Webex and more | On the Mac | Free; meetings and speakers need Pro, €64 once | In the app; exports .md, .txt, .docx and more |
+| [Granola](https://www.granola.ai) | No | Any | In the cloud | Free with 30 days of notes; $14 a month per person | Granola's cloud |
+| [Otter](https://otter.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 300 minutes a month; Pro $8.33 a month, billed yearly | Otter's cloud |
+| Teams intelligent recap | Built in | Teams only | Microsoft's cloud | Teams Premium $10 or Copilot $30 a month per person | Microsoft 365 |
+| Meet "Take notes for me" | Built in | Meet only | Google's cloud | Workspace Business Standard or higher, for the organiser | Google Docs |
+| [Plaud](https://www.plaud.ai/pages/plaud-ai-plan-pricing) | No, a device | Any, it records the room | In the cloud | Device, then 300 minutes a month free; Pro $8.33 a month, billed yearly | Plaud's cloud |
+| [Pocket](https://heypocket.com) | No, a device | Any, it records the room | In the cloud | Device, standard accuracy free; Pro $19.99 a month, billed yearly | Pocket's cloud |
+
+Prices as of December 2026; they change, so check each site.
+
 ## Documentation
 
 - [User guide](docs/guide.md): recording, speakers and voice recognition,
@@ -78,7 +93,7 @@ I work across Teams, Zoom and Meet, and each platform's notes feature covers
 only that platform and needs its own licence. Teams' intelligent recap needs
 Teams Premium or a Microsoft 365 Copilot seat
 ([Microsoft Learn](https://learn.microsoft.com/en-us/microsoftteams/intelligent-recap-calls-meetings)).
-Meet's "Take notes for me" needs a Gemini or AI Meetings add-on on the
+Meet's "Take notes for me" needs Workspace Business Standard or higher on the
 organiser's account, so a guest gets nothing
 ([Google Meet help](https://support.google.com/meet/answer/14754931)).
 
