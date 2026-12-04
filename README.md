@@ -4,7 +4,8 @@ Notarie is a free, open-source menu bar app. It records any online meeting
 (Zoom, Teams, Meet, Webex, Slack, FaceTime or a call in a browser),
 transcribes it on your Mac with Whisper, labels the speakers and saves the
 transcript as a Markdown file, which can be imported into Obsidian, Claude and
-other tools. The audio stays on your Mac.
+other tools. The audio stays on your Mac unless you choose OpenAI transcription
+for a recording.
 
 Compared with other meeting recorders, Notarie also transcribes your iPhone
 Voice Memos, reads speaker names from the call window and the calendar invite,
@@ -20,7 +21,7 @@ and keeps every transcript as a plain file on your Mac.
 - Transcribes on your Mac with Whisper
 - Handles meetings in more than one language
 - Tells speakers apart and names them from the calendar invite, the call
-  window or what you type
+  window (Zoom, Teams, Webex and Meet) or what you type
 - Can recognise voices from earlier meetings if you turn it on, and asks you
   before it names anyone
 - Offers to record when a calendar meeting with a Zoom, Meet or Teams link is
@@ -28,7 +29,8 @@ and keeps every transcript as a plain file on your Mac.
 - Keeps the other side's words out of your part of the transcript when you
   take a call on the Mac's speakers, where your microphone also picks them up
 - Also transcribes meetings in a room and any audio or video file
-- Saves each transcript as a Markdown file with the meeting details
+- Saves each transcript as a Markdown file with the title, time and calendar
+  link, and the guests, location and invite notes if you want them
 - Can also save a JSON file with every line's speaker and timestamps, so your
   own scripts can pick up new transcripts, for example to send them to a notes
   system or a server of your own
@@ -60,8 +62,9 @@ dot and choose Stop Recording. ⌃⌥⌘R starts and stops a recording from any
 app.
 
 When the recording stops, Notarie transcribes it. An hour-long meeting takes
-a few minutes. The transcript lands in your folder and under Recordings in
-the menu, where you can also name the speakers and transcribe again.
+a few minutes. The transcript is saved in your chosen folder. The recording
+also appears under Recordings in the menu, where you can name speakers or
+transcribe it again.
 
 Tell the people in the meeting that you are recording. In many places the law
 requires their consent.

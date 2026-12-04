@@ -37,8 +37,8 @@ timer and bars while you share your screen; another click brings them back.
 
 When the recording stops, Notarie transcribes it. An hour-long meeting takes
 a few minutes. The first time takes longer because the speech models are
-downloaded first. The transcript appears in your folder and under Recordings
-in the menu. Headphones and speakers both work.
+downloaded first. The transcript is saved in your chosen folder. The recording
+appears under Recordings in the menu. Headphones and speakers both work.
 
 For a meeting in a room, start a recording the same way and leave the Mac on
 the table; the voices on the microphone are told apart as "Speaker (A)",
@@ -56,9 +56,9 @@ and in many places the law requires their consent.
 ## Speakers and voice recognition
 
 Your microphone and the call are recorded as separate tracks, so your own
-words are always "Me". On the call's track an on-device diarization model
-tells the voices apart as "Them (A)", "Them (B)" and so on. The letters are
-then replaced by names from four sources:
+words are always "Me". On the call track, a model running on your Mac
+separates the other voices and labels them "Them (A)", "Them (B)" and so on.
+The letters are then replaced by names from four sources:
 
 - The calendar. In a 1:1 the other guest's name labels their side straight
   away. In a larger meeting the guests are offered as names to choose from.
@@ -76,20 +76,20 @@ then replaced by names from four sources:
   call window showed and people you have named before. With "Suggest names
   from macOS Calendar" on (Settings › Calendar), the guests of any event
   during the recording are offered too. Saving rewrites the transcript
-  without transcribing again. If you re-transcribe later, a voice that speaks
-  at the same times keeps its name. Transcripts made before version 0.4 need
-  to be re-transcribed once before their voices can be named.
+  without transcribing again. If you use Transcribe Again later, a voice that
+  speaks at the same times keeps its name. Transcripts made before version 0.4
+  need Transcribe Again before their voices can be named.
 - Voice recognition. Notarie remembers the voices you name and recognises
-  them in later recordings. Turn it on with "Ask about voices across
+  them in later recordings. Turn it on with "Recognise voices from earlier
   recordings" in Settings › Transcription.
 
 ### How voice recognition works
 
-For every voice with at least 15 seconds of speech, Notarie stores a
-voiceprint: a numeric fingerprint of how the voice sounds, made on the Mac by
-the same model that tells the voices apart. When a new recording has a voice
-close to one it has stored, the Voices… window plays a clip of each and asks
-whether they are the same person.
+For every voice with at least 15 seconds of speech, Notarie stores an encrypted
+numeric fingerprint of how the voice sounds. The same model that separates the
+voices makes it on your Mac. When a new recording has a voice close to one it
+has stored, the Voices… window plays a clip of each and asks whether they are
+the same person.
 
 - Same: the name carries over to the new recording, and both transcripts are
   updated.
@@ -108,10 +108,10 @@ and never sent anywhere. Voiceprints are biometric data, so read
 
 ## Calendars
 
-Notarie reads the calendars that macOS already has, through Apple's
-EventKit. It never signs in to Google, Microsoft or anyone else, and it never
-asks for an account password. If a meeting shows up in the Calendar app,
-Notarie can see it. Neither Calendar nor Outlook needs to be open.
+Notarie reads the accounts already available to the macOS Calendar app. It
+never signs in to Google, Microsoft or anyone else, and it never asks for an
+account password. If a meeting shows up in the Calendar app, Notarie can see
+it. Neither Calendar nor Outlook needs to be open.
 
 To add an account, open System Settings › Internet Accounts › Add Account,
 sign in, and leave Calendars switched on:
@@ -142,9 +142,9 @@ asks whether to record it. Other events can be picked when you start a
 recording from the menu. A recording started from an event takes its title
 and guest list. Meetings you declined, all-day events and cancelled events
 are left out, and rooms and mailing lists don't count as guests. If you are
-invited at an address other than your calendar account's, set it with
-`--settings set ownerEmail <address>` (see [Settings](#settings)) so a 1:1
-finds the other person.
+invited at an address other than your calendar account's, set the owner email
+from the command line so a 1:1 finds the other person. See
+[Settings from the command line](development.md#settings-from-the-command-line).
 
 ## Transcription
 
@@ -161,19 +161,18 @@ recorded call audio as the reference. It works on the saved files after the
 call, never on your live microphone, and the recording itself is left
 unchanged. You can turn it off in Settings › Transcription.
 
-For a recording where accuracy matters more than privacy, you can add your
-own OpenAI key in Settings › Cloud and transcribe with GPT-4o. That
-recording's audio is then sent to OpenAI. Re-transcribe in the Recordings
-menu runs any recording again with another model, as long as its audio is
-still kept.
+You can add an OpenAI key in Settings › Cloud. If you choose "OpenAI (cloud,
+tells speakers apart)", that recording's audio is sent to OpenAI. To change
+models, choose Recordings › the recording › Transcribe Again, as long as its
+audio is still kept.
 
 ## Your transcripts
 
 Each transcript is a Markdown file named `<yyyy-MM-dd HHmm> <title>.md` in the
-folder you chose (Settings › General). It starts with YAML frontmatter: the
-title, start and end times, the calendar event's identifier and link, the
-device, the app version and the detected languages. The conversation follows
-as paragraphs labelled `**Me:**`, `**Them:**` or a speaker's name.
+folder you chose (Settings › General). At the top is a block of structured
+meeting information, including the title, times, calendar link, device, app
+version and detected languages. The conversation follows as paragraphs
+labelled `**Me:**`, `**Them:**` or a speaker's name.
 
 With full meeting details on (Settings › General), a recording made from a
 calendar event also gets its guests and location in the frontmatter and the
@@ -184,8 +183,8 @@ With "Also write a JSON file beside each transcript" on (Settings › General),
 every Markdown file gets a JSON file of the same name, for scripts and other
 tools. It holds the same meeting plus the timed segments (speaker, start, end,
 text, language), the invite's guests with their email addresses and the
-transcription engine. Turning it on writes one for every transcript still in
-the outbox. The format is described at the top of
+transcription method. Turning it on writes one for every transcript still in
+Notarie's internal recording data. The format is described at the top of
 `Sources/Notarie/TranscriptJSON.swift`.
 
 Notarie adds and updates files in that folder and never deletes anything
@@ -193,13 +192,14 @@ there. Until you choose a folder, transcripts stay in the working data; once
 you choose one, every existing transcript is written out within five
 minutes.
 
-The working data lives in `~/Library/Application Support/notarie/outbox/`,
-one folder per recording: the audio, `meta.json` with the recording's details
-and the calendar guests, `results.json` with the transcription segments used
-for naming, and a copy of the transcript. Audio is compressed after
-transcription and deleted 30 days after the recording (`recordingsKeepDays`;
-`0` keeps it forever). When the audio goes, the copy of a transcript that is
-already in your folder goes with it.
+The working data lives in `~/Library/Application Support/notarie/`, with one
+internal folder per recording. It includes the audio, `meta.json` with the
+recording details and calendar guests, `results.json` with the transcription
+segments used for naming, and an internal copy of the transcript. Audio is
+compressed after transcription. By default, Notarie keeps the internal audio
+for 30 days. After a transcript has been written to your chosen folder, the
+corresponding internal recording folder is removed when that period ends. The
+transcript in your chosen folder is never deleted.
 
 Speech models are cached in
 `~/Documents/huggingface/models/argmaxinc/whisperkit-coreml` and speaker
@@ -211,7 +211,8 @@ if you add one, is kept in your login keychain.
 Audio, transcripts and calendar data stay on your Mac. The only exception is
 cloud transcription: when a cloud model is used for a recording, that
 recording's audio goes to OpenAI with your key. "Test Key" in Settings ›
-Cloud sends only the key. Notarie has no telemetry or analytics.
+Cloud uses the key to request OpenAI's model list. It does not send audio or
+transcript text. Notarie has no telemetry or analytics.
 
 The models are downloaded from Hugging Face on first use
 (`argmaxinc/whisperkit-coreml` and `FluidInference/speaker-diarization-coreml`).
@@ -225,16 +226,16 @@ the event's identifier and link, and in a 1:1 the other person's name. Guests
 and the invite's notes are written into the transcript only with full meeting
 details on.
 
-"Ask about voices across recordings" is off by default and asks for
+"Recognise voices from earlier recordings" is off by default and asks for
 confirmation when you turn it on. While it is on, Notarie stores a voiceprint
-of every voice it separates, named or not. Voiceprints are biometric data. In
-many places, especially for work calls, the law requires the explicit consent
-of everyone recorded, and keeping them on your Mac doesn't change that. They
-are encrypted, left out of backups, never written into a transcript and never
-sent anywhere. Unnamed voices are deleted at the next launch after their
-recording's audio is gone. Named ones stay until you choose Forget in the
-Voices window. Turning the setting off stops new voiceprints and keeps the
-stored ones.
+of every voice it separates, named or not. Voiceprints are biometric data.
+Recording and biometric-data laws vary by location and workplace. Check the
+rules that apply to everyone in the meeting before enabling voice recognition.
+The voiceprints are encrypted, left out of backups, never written into a
+transcript and never sent anywhere. Unnamed voices are deleted at the next
+launch after their recording's audio is gone. Named ones stay until you choose
+Forget in the Voices… window. Turning the setting off stops new voiceprints
+and keeps the stored ones.
 
 [SECURITY.md](../SECURITY.md) describes the threat model.
 
@@ -246,18 +247,19 @@ Notarie. Settings › Permissions shows where each one stands.
 | Permission | Used for | Without it |
 | --- | --- | --- |
 | Microphone | Your side of the meeting. | Nothing can be recorded. |
-| System Audio Recording | The call's audio, through a Core Audio process tap (the default capture engine). | Your side is recorded, the other side is silent. Notarie warns when a track is silent after 15 seconds. |
-| Screen Recording, only with the ScreenCaptureKit engine | The call's audio through ScreenCaptureKit instead of the tap. | The recording doesn't start. |
+| System Audio Recording | The call's audio when Call audio is "System Audio Recording (default)". | Your side is recorded, the other side is silent. Notarie warns when a track is silent after 15 seconds. |
+| Screen Recording, only with "Screen Recording (try this if the other side is silent)" | The call's audio when that Call audio choice is selected. | The recording doesn't start. |
 | Screen Recording, only with "Read the call window for names" | A screenshot of the meeting window every 2 seconds, read on the Mac. | Voices keep their letters. |
 | Calendars, optional | The prompt before meetings and names from invites. | No prompts; start recordings from the menu. |
-| Full Disk Access, optional | Reading the Voice Memos library. macOS never asks for it; Notarie appears switched off in the Full Disk Access list after the first import attempt. | Import Voice Memos… can't read the library. |
+| Full Disk Access, optional | Reading the Voice Memos library. Choose Import Voice Memos… once so Notarie appears in the Full Disk Access list. Then turn it on in System Settings and relaunch Notarie. | Import Voice Memos… can't read the library. |
 
 Both audio permissions are listed under Screen & System Audio Recording. The
-process tap needs only System Audio Recording, can leave out apps you list
-and doesn't trigger macOS's screen recording reminders. Switch to
-ScreenCaptureKit in Settings › Transcription if the other side stays silent
-even though System Audio Recording is granted. macOS can't report that grant,
-so silence is the only sign.
+default method needs System Audio Recording permission, can leave out apps you
+list and does not trigger screen recording reminders. If it records silence
+despite that permission, choose "Screen Recording (try this if the other side
+is silent)" under Settings › Transcription › Call audio. That method needs
+Screen Recording permission. macOS can't report the System Audio Recording
+grant, so silence is the only sign that it is missing.
 
 The Mac downloads iPhone Voice Memos from iCloud only while the Voice Memos
 app is running. The import window's Sync from iCloud button opens it in the
@@ -274,7 +276,7 @@ background, and the list updates as memos arrive.
   restarts by itself within a few seconds and pads the gap with silence so
   the tracks stay in sync. If a track stays dead, the menu shows a cross next
   to it and an alert appears. If it keeps happening, check the permissions or
-  try the other capture engine.
+  try the other Call audio choice.
 - The microphone records silence. Check the input in System Settings › Sound.
   If it's your iPhone through Continuity, pick another input.
 - A meeting is missing from the calendar prompt. Check that it shows in the
@@ -287,45 +289,42 @@ background, and the list updates as memos arrive.
   on every build; run `bash scripts/setup-signing-identity.sh` once and
   rebuild. If an old entry remains, remove it from the list in System
   Settings › Privacy & Security with the minus button.
-- Logs: `/usr/bin/log show --predicate 'subsystem == "com.jwiderberg.notarie"'`.
-  In zsh, plain `log` is a shell builtin, hence the full path. Only notices
-  and errors are kept.
+- If you are reporting a problem, see [Logs](development.md#logs) for the
+  command that collects Notarie's notices and errors.
 
 ## Settings
 
-Settings are changed in the app (menu bar › Settings…). Every setting can also
-be read and changed from the shell through the binary in the app bundle, which
-uses the app's own settings and keychain:
-
-```sh
-NOTARIE=/Applications/Notarie.app/Contents/MacOS/notarie
-$NOTARIE --settings                          # all settings, with value and source
-$NOTARIE --settings set recordingsKeepDays 90
-$NOTARIE --settings set openAIKey -          # "-" reads the value from stdin
-$NOTARIE --settings unset recordingsKeepDays
-```
-
-An environment variable overrides a stored setting, which overrides a `.env`
-file, which overrides the default. Variable names are in capitals
-(`RECORDINGS_KEEP_DAYS` for `recordingsKeepDays`), and `.env.example` lists
-them. `defaultModel`, `cloudTranscriptionEnabled`, `calendarSource` and
-`onboardingCompleted` have no variable.
-
-The app's own code contacts only OpenAI, at the fixed address
-`https://api.openai.com`, for cloud transcription and Test Key, so there are
-no server addresses to configure. The model libraries download their models
-from Hugging Face.
+Settings are changed in the app (menu bar › Settings…). Developers can also
+change them from Terminal; see [Settings from the command line](development.md#settings-from-the-command-line).
 
 ## Uninstall
+
+If you downloaded the release:
+
+1. Quit Notarie from its menu bar icon.
+2. Open Applications in Finder and drag Notarie to the Trash.
+3. To remove its recordings, internal transcript copies and stored voice data,
+   delete `~/Library/Application Support/notarie`.
+4. To remove downloaded models, delete
+   `~/Documents/huggingface/models/argmaxinc/whisperkit-coreml` and
+   `~/Library/Application Support/FluidAudio/Models`.
+5. Open Keychain Access, search for `com.jwiderberg.notarie`, and delete the
+   items whose account names are `OPENAI_API_KEY` and `VOICES_KEY`.
+6. To reset Notarie's macOS permissions, open Terminal and run
+   `tccutil reset All com.jwiderberg.notarie`.
+
+These steps do not remove your chosen transcripts folder. Delete it separately
+if you no longer want those files.
+
+If you built Notarie from source, run these commands from the repository
+folder:
 
 ```sh
 bash scripts/uninstall.sh --dry-run   # preview
 bash scripts/uninstall.sh
 ```
 
-The script asks before each step, with no as the default. The steps remove
-the app, the working data in Application Support (your recorded audio and the
-voiceprints), the keychain items, the signing identity and the permission
-grants. It stops if Notarie is running, and it never touches your
-transcripts folder.
-
+The script asks before each step, with no as the default. It can remove the
+app, its working data, the keychain items, the local signing identity and the
+permission grants. It stops if Notarie is running and does not touch your
+chosen transcripts folder.

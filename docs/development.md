@@ -2,8 +2,8 @@
 
 ## Build from source
 
-Building needs Xcode 26 (Swift 6.2 or newer). The Command Line Tools alone
-are enough only if they are the 26 release; `swift --version` tells you.
+You need Swift 6.2 or newer. It is included with Xcode 26 and with the matching
+Xcode 26 Command Line Tools. Check with `swift --version`.
 
 ```sh
 git clone https://github.com/jwiderberg/notarie.git
@@ -27,7 +27,8 @@ Add `--dry-run` to see every step before anything changes. Other options are
 7. Opens it, unless you passed `--no-launch`.
 8. Lists the permission prompts to expect, with the text each one shows.
 
-It never uses `sudo` and makes no network requests of its own.
+The script does not use `sudo`. It runs Swift Package Manager, which may
+download dependencies during the first build.
 
 macOS remembers permissions by the app's code signature. Without a stable
 signature every build gets a new one, and macOS asks again after each
@@ -62,12 +63,51 @@ codesign -dvv Notarie.app 2>&1 | grep TeamIdentifier   # the Team ID shown in th
 by another workflow. Without them, the check passes for any build made by
 this repository's workflows.
 
-The attestation ties the binary to the public source. Notarization means
-Apple scanned it and the signer holds a Developer ID. Whether the source is
-trustworthy is for you to judge: read it, and read `Package.resolved` for the
-dependencies. The release notes carry the SHA-256 and the Team ID.
+The attestation identifies the repository, workflow, commit and tag used to
+produce the downloaded file. It does not by itself show that the source is
+safe. Notarization means Apple scanned it and the signer holds a Developer ID.
+Read the source and `Package.resolved` for the dependencies. The release notes
+carry the SHA-256 and the Team ID.
 [SECURITY.md](../SECURITY.md#releases) describes how releases are built and what
 a compromise would look like.
+
+## Settings from the command line
+
+The binary in the app bundle reads and changes the app's settings and keychain:
+
+```sh
+NOTARIE=/Applications/Notarie.app/Contents/MacOS/notarie
+$NOTARIE --settings                          # all settings, with value and source
+$NOTARIE --settings set recordingsKeepDays 90
+$NOTARIE --settings set ownerEmail <address>
+$NOTARIE --settings set openAIKey -          # "-" reads the value from stdin
+$NOTARIE --settings unset recordingsKeepDays
+```
+
+`recordingsKeepDays` sets how many days Notarie keeps internal audio. A value
+of `0` keeps it indefinitely.
+
+An environment variable overrides a stored setting, which overrides a `.env`
+file, which overrides the default. Variable names are in capitals
+(`RECORDINGS_KEEP_DAYS` for `recordingsKeepDays`), and `.env.example` lists
+them. `defaultModel`, `cloudTranscriptionEnabled`, `calendarSource` and
+`onboardingCompleted` have no variable.
+
+The app's own code contacts only OpenAI, at the fixed address
+`https://api.openai.com`, for cloud transcription and Test Key. The model
+libraries download their models from Hugging Face.
+
+## Logs
+
+If you are reporting a problem, run this command in Terminal to collect
+Notarie's notices and errors:
+
+```sh
+/usr/bin/log show --predicate 'subsystem == "com.jwiderberg.notarie"'
+```
+
+In zsh, plain `log` is a shell builtin, so the command uses the full path.
+Only notices and errors are kept.
 
 ## Development
 
@@ -80,15 +120,19 @@ bash scripts/test.sh              # swift-testing suite, no models, no permissio
 for f in scripts/*.sh; do bash -n "$f"; done   # shell syntax check, one file at a time
 ```
 
-These harnesses run with `swift run notarie <flag>` and need no permissions:
-`--transcribe <audio>`, `--retranscribe <slug>`, `--diarize <audio>`,
-`--voice-check <audio> <audio> …`, `--probe-language <slug>`,
-`--import-file <path>`, `--deliver <slug> [--run]`, `--settings` and
-`--version`. `--list-memos` and `--import-memo <id>` read the Voice Memos
-library, so the process running them needs Full Disk Access.
+Most of these command-line harnesses need no macOS permissions:
+`--transcribe <audio>`, `--retranscribe <recording-folder>`,
+`--diarize <audio>`, `--voice-check <audio> <audio> …`,
+`--probe-language <recording-folder>`, `--import-file <path>`,
+`--deliver <recording-folder> [--run]`, `--settings` and `--version`.
+`<recording-folder>` is the recording's folder name under
+`~/Library/Application Support/notarie/outbox/`, such as
+`2026-12-04-1430-team-meeting`. `--list-memos` and `--import-memo <id>` are
+exceptions and need Full Disk Access.
 
 A release build, the one people download or install with `scripts/install.sh`,
-accepts only `--version`, `--settings`, `--cleanup-test` and `--self-test`.
+accepts only `--version`, `--harnesses`, `--settings`, `--cleanup-test` and
+`--self-test`; `--harnesses` prints whether the others are compiled in.
 The other harnesses act with Notarie's permissions and show nothing in the
 menu bar, so in an installed copy any program running as you could use them.
 Build the bundle with `HARNESSES=1 bash scripts/make-app.sh` to get them in
@@ -99,8 +143,8 @@ Build the bundle with `HARNESSES=1 bash scripts/make-app.sh` to get them in
 the microphone and recording permissions, so run them from inside the built
 app (`.build/Notarie.app/Contents/MacOS/notarie`). So do `--calendars`,
 `--invitees`, `--call-snapshot` and the window harnesses `--settings-window`,
-`--onboarding` and `--memo-window`. The process-tap test charges its
-permission to the app that launched it, so start it through LaunchServices:
+`--onboarding` and `--memo-window`. The system-audio test must be launched as
+part of Notarie.app so macOS uses Notarie's audio permission. Run it with:
 `open -W -n -g --stdout /tmp/tap.log --stderr /tmp/tap.log .build/Notarie.app --args --tap-test 30 /tmp/tap.caf`.
 Test any change to the capture code with a real run while you switch the
 default input or output device. `CLAUDE.md` holds the engineering rules.
@@ -108,10 +152,10 @@ default input or output device. `CLAUDE.md` holds the engineering rules.
 Continuous integration (`.github/workflows/ci.yml`) builds the package, runs
 `swift test`, `--cleanup-test` and `--self-test`, and checks the shell
 scripts with syntax checks and dry runs. It downloads no models and needs no
-permissions. It runs on the `macos-15` image with that image's Xcode 26,
-which is Swift 6.2, the oldest toolchain the package supports. Swift 6.2 is
-stricter about concurrency than Xcode 26.6's Swift 6.3, so a build that
-passes locally can still fail there.
+permissions. CI runs on `macos-15` with that image's Xcode 26, which carries
+Swift 6.2, the oldest toolchain the package supports. Swift 6.2 is stricter
+about concurrency than later releases, so a build that passes locally can
+still fail there; the workflow log shows the exact version.
 
 `Package.resolved` is committed, so a build of a given commit uses exactly the
 dependency versions it names. Update it on purpose with
@@ -123,6 +167,7 @@ tag that commit `v<version>` and push the tag. The release workflow
 the Developer ID certificate, notarizes and staples the app, zips it, writes
 the SHA-256, attests the build's provenance and creates the GitHub release.
 The five secrets it needs are loaded once with `scripts/release-secrets.sh`.
-`gh workflow run release.yml -f publish=false` runs everything except the
-attestation and the release, and uploads the zip as a workflow artifact.
-
+The build job, which holds the signing secrets, runs only for a `v*` tag, and
+only the owner can create those. `gh workflow run release.yml --ref v<version>
+-f publish=false` runs everything on an existing tag except the attestation
+and the release, and uploads the zip as a workflow artifact.
