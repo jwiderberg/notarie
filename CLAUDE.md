@@ -50,7 +50,7 @@ module). CI runs `swift test` directly. Suites: Smoke, Lifecycle,
 TranscriptBuilder (fixtures in `TranscriptBuilderFixtures.swift`, shared
 with `--cleanup-test`), TranscriberWindow, CaptureSupport, Settings
 (+ SettingsParser, serialized because it sets environment variables),
-PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow. Add tests with any logic
+PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate. Add tests with any logic
 change.
 
 Requires Swift 6.2+ (Xcode 26, which runs on macOS 15.6+) to build; the app
@@ -67,6 +67,17 @@ local build does not prove the CI build.
 
 ## Harnesses
 
+Release builds refuse every flag except `--version`, `--settings`,
+`--cleanup-test` and `--self-test` (`HarnessGate`, decided at compile time):
+inside an installed bundle a harness records, screenshots, reads the
+calendar or Voice Memos, or spends the OpenAI key with Notarie's grants and
+no menubar sign, for any process that runs `open -n -g Notarie.app --args …`.
+Debug builds (`swift run`, `swift test`) have them all; for the bundle
+harnesses below build with `HARNESSES=1 bash scripts/make-app.sh`
+(`-DNOTARIE_DEV_HARNESSES`; refuses `CODESIGN_IDENTITY`). Never install or
+ship that build. A new harness needs nothing extra; a new flag a release
+build should accept goes into `HarnessGate.releaseFlags`.
+
 No TCC needed (`swift run notarie …`):
 `--version`, `--settings [set <name> <value>|unset <name>]` (value `-` reads
 stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <id>]`
@@ -81,7 +92,7 @@ stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <
 read the Voice Memos library, which needs Full Disk Access for the process
 running them (a terminal that has it, or the app bundle).
 
-Need TCC, so run the binary inside the built bundle
+Need TCC, so run the binary inside a `HARNESSES=1` bundle
 (`.build/Notarie.app/Contents/MacOS/notarie …`): `--mic-test <seconds> <out.caf>`,
 `--system-test <seconds> <out.caf>` (the configured engine; kills its stream
 at the midpoint), `--audio-test`, `--calendar [within_minutes]` (EventKit),

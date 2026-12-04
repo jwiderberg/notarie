@@ -87,6 +87,14 @@ These harnesses run with `swift run notarie <flag>` and need no permissions:
 `--version`. `--list-memos` and `--import-memo <id>` read the Voice Memos
 library, so the process running them needs Full Disk Access.
 
+A release build, the one people download or install with `scripts/install.sh`,
+accepts only `--version`, `--settings`, `--cleanup-test` and `--self-test`.
+The other harnesses act with Notarie's permissions and show nothing in the
+menu bar, so in an installed copy any program running as you could use them.
+Build the bundle with `HARNESSES=1 bash scripts/make-app.sh` to get them in
+`.build/Notarie.app`, and don't install that build. `swift run` and
+`swift test` are debug builds and always have them.
+
 `--mic-test <seconds> <out.caf>` and `--system-test <seconds> <out.caf>` need
 the microphone and recording permissions, so run them from inside the built
 app (`.build/Notarie.app/Contents/MacOS/notarie`). So do `--calendars`,

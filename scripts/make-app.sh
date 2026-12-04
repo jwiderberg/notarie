@@ -16,6 +16,11 @@
 # notarization requires; local identities are signed without one. SKIP_BUILD=1
 # skips every Swift invocation and assembles the existing .build/$CONFIG binary.
 # This lets release automation finish building before a signing key is in reach.
+# HARNESSES=1 compiles the developer harnesses (--mic-test, --tap-test,
+# --calendar, …) into the release binary; without it the bundle accepts only
+# --version, --settings, --cleanup-test and --self-test (HarnessGate.swift).
+# Never install or ship a HARNESSES=1 build: any program running as you could
+# use its permissions.
 #
 # Output: .build/Notarie.app — launch with `open .build/Notarie.app`.
 #
@@ -27,6 +32,14 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 CONFIG="${CONFIG:-release}"
+SWIFT_FLAGS=()
+if [[ "${HARNESSES:-0}" == "1" ]]; then
+    if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
+        echo "FAIL: HARNESSES=1 with CODESIGN_IDENTITY: a build with the developer harnesses must not be signed for distribution." >&2
+        exit 1
+    fi
+    SWIFT_FLAGS=(-Xswiftc -DNOTARIE_DEV_HARNESSES)
+fi
 APP_NAME="Notarie"
 APP_DIR=".build/${APP_NAME}.app"
 EXECUTABLE_NAME="notarie"
@@ -66,9 +79,9 @@ if [[ "${SKIP_BUILD:-0}" == "1" ]]; then
     echo "==> SKIP_BUILD=1: using the existing $CONFIG build"
     BIN_PATH=".build/$CONFIG/$EXECUTABLE_NAME"
 else
-    echo "==> swift build -c $CONFIG"
-    swift build -c "$CONFIG"
-    BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/$EXECUTABLE_NAME"
+    echo "==> swift build -c $CONFIG${SWIFT_FLAGS[*]:+ ${SWIFT_FLAGS[*]}}"
+    swift build -c "$CONFIG" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"}
+    BIN_PATH="$(swift build -c "$CONFIG" ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} --show-bin-path)/$EXECUTABLE_NAME"
 fi
 if [[ ! -x "$BIN_PATH" ]]; then
     echo "FAIL: expected built binary at $BIN_PATH" >&2

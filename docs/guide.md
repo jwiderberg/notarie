@@ -279,9 +279,6 @@ background, and the list updates as memos arrive.
   If it's your iPhone through Continuity, pick another input.
 - A meeting is missing from the calendar prompt. Check that it shows in the
   Calendar app and that its calendar is ticked in Settings › Calendar.
-  This lists the calendars, marks the ones Notarie reads and counts the
-  meetings of the last and next 30 days, without their titles:
-  `open -W -n -g --stdout /tmp/calendars.txt /Applications/Notarie.app --args --calendars 30; cat /tmp/calendars.txt`
 - "Notarie is already running." Only one copy can run. Quit the first one
   from the menu bar or Activity Monitor and open it again.
 - macOS asks for permissions again. A downloaded release and a source build
