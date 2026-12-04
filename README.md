@@ -24,8 +24,10 @@ other tools. The audio stays on your Mac.
 - Keeps the other side's words out of your part of the transcript when you
   take a call on the Mac's speakers, where your microphone also picks them up
 - Also transcribes meetings in a room and any audio or video file
-- Saves each transcript as a Markdown file with the meeting details, and a
-  JSON file if you want one
+- Saves each transcript as a Markdown file with the meeting details
+- Can also save a JSON file with every line's speaker and timestamps, so your
+  own scripts can pick up new transcripts, for example to send them to a notes
+  system or a server of your own
 - Can use OpenAI for transcription instead, with your own key
 - Needs no account and sends no usage data
 
