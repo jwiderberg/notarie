@@ -72,6 +72,7 @@ downloaded from Hugging Face on first use. Details are in the
 | [MacWhisper](https://macwhisper.com) | No | Zoom, Teams, Webex and more | On the Mac | Free; meetings and speakers need Pro, €64 once | In the app; exports .md, .txt, .docx and more |
 | [Granola](https://www.granola.ai) | No | Any | In the cloud | Free with 30 days of notes; $14 a month per person | Granola's cloud |
 | [Otter](https://otter.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 300 minutes a month; Pro $8.33 a month, billed yearly | Otter's cloud |
+| [Read AI](https://www.read.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 5 meetings a month; Pro $15 a month, billed yearly | Read AI's cloud |
 | Teams intelligent recap | Built in | Teams only | Microsoft's cloud | Teams Premium $10 or Copilot $30 a month per person | Microsoft 365 |
 | Meet "Take notes for me" | Built in | Meet only | Google's cloud | Workspace Business Standard or higher, for the organiser | Google Docs |
 | [Plaud](https://www.plaud.ai/pages/plaud-ai-plan-pricing) | No, a device | Any, it records the room | In the cloud | Device, then 300 minutes a month free; Pro $8.33 a month, billed yearly | Plaud's cloud |
