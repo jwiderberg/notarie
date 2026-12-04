@@ -264,6 +264,12 @@ of a meeting while the menubar keeps saying "recording". The rules:
   attendee name used as a speaker label is normalised the same way.
   `TranscriptionJob.checkSegments` refuses non-finite, negative or reversed
   segment times before anything is written.
+  Outside text goes into transcript.md through `MarkdownSafe`: frontmatter
+  values through `yamlString` (quoted whenever a plain scalar would read as
+  null, a boolean, a number or date, or carries control characters), and
+  the heading, speaker labels, paragraphs and invite notes through `inert`
+  (`<` and `![` neutralised, so a notes app loads nothing). Window titles
+  from the call-window search are logged `.private`.
 - **Logs:** error bodies and paths are `.private`. Titles/slugs stay `.public`
   on purpose (post-mortems need them; the unified log is per-user).
 

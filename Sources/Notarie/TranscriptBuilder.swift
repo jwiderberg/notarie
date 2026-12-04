@@ -232,7 +232,7 @@ enum TranscriptBuilder {
         }
         lines.append("---")
         lines.append("")
-        lines.append("# \(meta.title)")
+        lines.append("# \(MarkdownSafe.inert(meta.title))")
         lines.append("")
 
         var currentSpeaker: String? = nil
@@ -264,13 +264,13 @@ enum TranscriptBuilder {
             let paused = previousEnd.map { seg.start - $0 > pauseBreak } ?? false
             if speakerChanged || paused || currentParagraphLength > lengthBreak {
                 if !currentParagraph.isEmpty {
-                    lines.append(currentParagraph.joined(separator: " "))
+                    lines.append(MarkdownSafe.inert(currentParagraph.joined(separator: " ")))
                     lines.append("")
                     currentParagraph.removeAll()
                     currentParagraphLength = 0
                 }
                 if speakerChanged {
-                    lines.append("**\(seg.speaker):**")
+                    lines.append("**\(MarkdownSafe.inert(seg.speaker)):**")
                     currentSpeaker = seg.speaker
                 }
             }
@@ -279,7 +279,7 @@ enum TranscriptBuilder {
             previousEnd = seg.end
         }
         if !currentParagraph.isEmpty {
-            lines.append(currentParagraph.joined(separator: " "))
+            lines.append(MarkdownSafe.inert(currentParagraph.joined(separator: " ")))
         }
         lines.append("")
 
@@ -492,21 +492,6 @@ enum TranscriptBuilder {
     }
 
     private static func yamlQuoted(_ value: String) -> String {
-        // Quote if the string contains anything that could confuse a
-        // YAML parser. Cheap heuristic; if any of these are present we
-        // double-quote and escape backslash + double-quote.
-        let needsQuoting = value.contains(":") || value.contains("\"")
-            || value.contains("\\") || value.hasPrefix("-")
-            || value.hasPrefix("&") || value.hasPrefix("*")
-            || value.hasPrefix("!") || value.hasPrefix("|")
-            || value.hasPrefix(">") || value.hasPrefix("#")
-            || value.hasPrefix("{") || value.hasPrefix("[")
-            || value.contains("\n")
-        guard needsQuoting else { return value }
-        let escaped = value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-        return "\"\(escaped)\""
+        MarkdownSafe.yamlString(value)
     }
 }

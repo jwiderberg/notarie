@@ -41,7 +41,7 @@ enum MeetingDetails {
             let closeNow = close + front.count
             if let heading = lines.indices.dropFirst(closeNow + 1).first(where: { lines[$0].hasPrefix("# ") }) {
                 var section = ["", "## Invite notes", ""]
-                section += notes.components(separatedBy: "\n").map { $0.isEmpty ? ">" : "> \($0)" }
+                section += notes.components(separatedBy: "\n").map { $0.isEmpty ? ">" : "> \(MarkdownSafe.inert($0))" }
                 section += ["", "## Transcript"]
                 lines.insert(contentsOf: section, at: heading + 1)
             }
@@ -89,7 +89,9 @@ enum MeetingDetails {
     }
 
     /// Always double-quoted, so no YAML reading of the value can surprise.
+    /// Always quoted, so every attendee line reads the same.
     private static func quoted(_ s: String) -> String {
-        "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        let yaml = MarkdownSafe.yamlString(s)
+        return yaml.hasPrefix("\"") ? yaml : "\"" + yaml + "\""
     }
 }
