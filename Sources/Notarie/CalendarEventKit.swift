@@ -212,7 +212,7 @@ enum EventKitCalendar {
     nonisolated static func describe(_ status: EKAuthorizationStatus) -> String {
         switch status {
         case .fullAccess: return "granted"
-        case .writeOnly: return "add-only — needs full access"
+        case .writeOnly: return "add-only, needs full access"
         case .denied: return "denied"
         case .restricted: return "restricted by the system"
         case .notDetermined: return "not requested yet"

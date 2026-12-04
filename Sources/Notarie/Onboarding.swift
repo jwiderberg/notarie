@@ -147,18 +147,18 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func buildWelcome() -> NSView {
-        let intro = paragraph("\(SettingsUI.appName) records your meetings — your microphone and the other side of the call — and transcribes them on this Mac. It lives in the menu bar; nothing is recorded until you start a recording or accept a calendar prompt.")
+        let intro = paragraph("\(SettingsUI.appName) records your meetings and transcribes them on this Mac. It records your microphone and the sound of the call, and only when you start a recording or say yes to a calendar prompt. You will find it in the menu bar.")
         let question = NSTextField(labelWithString: "Where should transcripts go?")
         question.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         folderLabel.lineBreakMode = .byTruncatingMiddle
         folderLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 420).isActive = true
         let choose = NSButton(title: "Choose…", target: self, action: #selector(chooseFolder))
-        let note = SettingsUI.note("Each finished meeting is written there as a Markdown file you can open in any editor. The folder is created if it doesn't exist; change it any time in Settings.", width: 520)
+        let note = SettingsUI.note("Each transcript is saved there as a Markdown file. Notarie creates the folder if it isn't there. You can change it later in Settings.", width: 520)
         return SettingsUI.vstack([intro, NSView.spacer(8), question, SettingsUI.hstack([folderLabel, choose]), note, folderMessage], spacing: 8)
     }
 
     private func buildMicrophone() -> NSView {
-        let text = paragraph("Your side of the meeting comes from the microphone. macOS asks once; if you said no before, switch \(SettingsUI.appName) on under Privacy & Security › Microphone.")
+        let text = paragraph("\(SettingsUI.appName) needs the microphone to record your side of the meeting. If you said no before, turn \(SettingsUI.appName) on in System Settings › Privacy & Security › Microphone.")
         micButton.target = self
         micButton.action = #selector(microphoneButton)
         let status = SettingsUI.hstack([NSTextField(labelWithString: "Status:"), micStatus])
@@ -169,25 +169,25 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     /// Settings while this window is open; so it is set each time the step
     /// is shown (refresh), not once when the window is created.
     private func systemAudioExplanationText() -> String {
-        "Notarie records audio played by meeting apps. Allow access under System Settings › Privacy & Security › Screen & System Audio Recording. Notarie records audio only, never your screen."
+        "Notarie needs permission to record the sound of the call. Turn Notarie on in System Settings › Privacy & Security › Screen & System Audio Recording. It records sound only, not your screen."
     }
 
     private func buildSystemAudio() -> NSView {
         systemAudioExplanation.preferredMaxLayoutWidth = 520
         systemAudioExplanation.stringValue = systemAudioExplanationText()
-        let verify = SettingsUI.note("macOS can't always report this grant until the app relaunches, so you can continue either way: the first recording shows whether the other side was captured (the menubar shows its level meter).", width: 520)
+        let verify = SettingsUI.note("macOS may not show this permission until Notarie restarts, so you can continue anyway. During your first recording, the second level bar in the menu bar moves when the call has sound.", width: 520)
         let open = NSButton(title: "Open System Settings…", target: self, action: #selector(systemAudioButton))
         let status = SettingsUI.hstack([NSTextField(labelWithString: "Status:"), systemAudioStatus])
         return SettingsUI.vstack([systemAudioExplanation, status, open, verify], spacing: 12)
     }
 
     private func buildOptional() -> NSView {
-        let heading = paragraph("Both of these are optional and can be changed later in Settings.")
+        let heading = paragraph("You can change these later in Settings.")
         let cloudTitle = NSTextField(labelWithString: "Cloud transcription")
         cloudTitle.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         keyField.placeholderString = "OpenAI API key (sk-…)"
         keyField.widthAnchor.constraint(equalToConstant: 300).isActive = true
-        let cloudNote = SettingsUI.note("With an API key, you can choose an OpenAI model that transcribes the meeting and tells speakers apart. Audio is sent to OpenAI only when you choose it. The key is kept in your login Keychain.", width: 520)
+        let cloudNote = SettingsUI.note("With an OpenAI API key you can have OpenAI transcribe a recording instead. Audio is sent to OpenAI only when you choose it. The key is stored in your keychain.", width: 520)
 
         let calendarTitle = NSTextField(labelWithString: "Calendar")
         calendarTitle.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
@@ -203,7 +203,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         calendarPopup.action = #selector(calendarChanged)
         calendarGrantButton.target = self
         calendarGrantButton.action = #selector(grantCalendar)
-        let calendarNote = SettingsUI.note("Notarie can read upcoming events from the Calendar app and offer to record meetings with Zoom, Meet, or Teams links.", width: 520)
+        let calendarNote = SettingsUI.note("Notarie can read your calendar and offer to record meetings that have a Zoom, Meet or Teams link.", width: 520)
         return SettingsUI.vstack([
             heading, NSView.spacer(4),
             cloudTitle, keyField, cloudNote, keyMessage, NSView.spacer(4),
@@ -216,7 +216,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
     func show(step newStep: Int) {
         step = max(0, min(Self.stepCount - 1, newStep))
         for (index, page) in pages.enumerated() { page.isHidden = index != step }
-        titleLabel.stringValue = ["Welcome to \(SettingsUI.appName)", "Microphone", "The other side of the call", "Extras"][step]
+        titleLabel.stringValue = ["Welcome to \(SettingsUI.appName)", "Microphone", "Call audio", "Optional"][step]
         stepLabel.stringValue = "Step \(step + 1) of \(Self.stepCount)"
         backButton.isHidden = step == 0
         nextButton.title = step == Self.stepCount - 1 ? "Finish" : "Next"

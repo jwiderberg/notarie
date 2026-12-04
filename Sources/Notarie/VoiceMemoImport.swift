@@ -256,7 +256,7 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
         let hint = NSTextField(wrappingLabelWithString:
-            "Select the voice memos to import. You can edit their titles first. Each selected memo will be transcribed using your current transcription setting.")
+            "Select the voice memos to import. You can edit their titles first. Each one is transcribed with your current transcription setting.")
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         hint.textColor = .secondaryLabelColor
         hint.translatesAutoresizingMaskIntoConstraints = false
@@ -403,7 +403,7 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
                     self.syncStatus = "Could not launch Voice Memos: \(error.localizedDescription)"
                 } else {
                     importLog.notice("voice memos launched hidden for iCloud sync")
-                    self.syncStatus = "Voice Memos is open in the background; new memos appear here as they arrive."
+                    self.syncStatus = "Voice Memos is open in the background. New memos appear here as they arrive."
                 }
                 self.updateStatusLabel()
             }
@@ -432,7 +432,7 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
                 let label: String
                 if let r = try? await VoiceMemoLibrary.appleTranscript(for: url), !r.segments.isEmpty {
                     let language = Self.languageName(for: r.language)
-                    label = Config.voiceMemoUsesAppleTranscript() ? "Apple Transcript — \(language)" : "Will Be Transcribed"
+                    label = Config.voiceMemoUsesAppleTranscript() ? "Apple Transcript (\(language))" : "Will Be Transcribed"
                 } else {
                     label = "Will Be Transcribed"
                 }

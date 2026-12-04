@@ -243,7 +243,7 @@ final class VoicesWindowController: NSWindowController, NSWindowDelegate {
             } else {
                 nameFieldQuestion = nil
                 let none = Config.recognizeVoices()
-                    ? "Nothing to ask right now. New recordings are compared as they are transcribed; an older one is included when you re-transcribe it."
+                    ? "Nothing to check right now. New recordings are compared when they are transcribed. An older one is compared when you transcribe it again."
                     : "Voice comparison is off (Settings › Transcription). The voices stored earlier are still listed here."
                 views.append(SettingsUI.note(none, width: 580))
             }

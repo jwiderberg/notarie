@@ -339,7 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appLog.error("recovered interrupted recording \(slot.slug, privacy: .public) (\(minutes, privacy: .public) min); transcribing")
             let alert = NSAlert()
             alert.messageText = "Recovered an interrupted recording"
-            alert.informativeText = "\"\(meta.title)\" (\(minutes) min) was still recording when the app last quit. Its audio was saved; transcribing it now."
+            alert.informativeText = "\"\(meta.title)\" (\(minutes) min) was still recording when Notarie last quit. The audio was saved and is being transcribed now."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
             NSApp.activate(ignoringOtherApps: true)
@@ -663,7 +663,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.title = StatusItemPolicy.recordingTitle(
                 elapsed: Self.elapsedString(since: startedAt), micBar: micBar, systemBar: sysBar,
                 hidden: counterHidden)
-            button.toolTip = "Recording. Click to hide or show the timer; Option-click for the menu; ⌃⌥⌘R stops."
+            button.toolTip = "Recording. Click to hide or show the timer. Option-click for the menu. ⌃⌥⌘R stops the recording."
             startRecordingTimer()
         } else if isTranscribing {
             let image = Self.transcribingIcon()
@@ -1009,8 +1009,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard AudioRoute.defaultInputLooksRisky(),
               let device = AudioRoute.defaultInputDeviceName() else { return true }
         let alert = NSAlert()
-        alert.messageText = "Mic input is \"\(device)\""
-        alert.informativeText = "That's likely to capture silence — an iPhone Continuity mic is busy while you're on a call, and virtual devices route nothing to the recorder. Switch the input to your built-in mic in System Settings → Sound, then record. Record anyway?"
+        alert.messageText = "The microphone is set to \"\(device)\""
+        alert.informativeText = "This usually records silence. An iPhone microphone is busy during a call, and a virtual device sends Notarie no sound. Choose your Mac's microphone in System Settings › Sound › Input, then start the recording."
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Record Anyway")
@@ -1355,7 +1355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !session.isRunning else { return }
         let panel = NSOpenPanel()
         panel.title = "Transcribe Audio File"
-        panel.message = "Pick a recording (audio, or a video whose audio track to transcribe)."
+        panel.message = "Choose an audio or video file to transcribe."
         panel.allowedContentTypes = AudioFileImporter.allowedContentTypes
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -1378,7 +1378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func askImportDetails(for url: URL) -> (title: String, startedAt: Date)? {
         let alert = NSAlert()
         alert.messageText = "Transcribe \"\(url.lastPathComponent)\""
-        alert.informativeText = "Title for the transcript, and when the meeting took place."
+        alert.informativeText = "Enter a title and the date of the meeting."
         alert.addButton(withTitle: "Transcribe")
         alert.addButton(withTitle: "Skip")
 
@@ -1902,7 +1902,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         alert.informativeText = "Choose a calendar event, or enter a different title."
         let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: width, height: 26))
-        popup.addItem(withTitle: "No calendar event (manual)")
+        popup.addItem(withTitle: "No calendar event")
         for event in events {
             let mins = Int(event.start.timeIntervalSinceNow / 60)
             let when = mins >= 0 ? "in \(mins)m" : "\(-mins)m ago"
@@ -2000,7 +2000,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case is EventKitCalendarError:
             return "Calendar access isn't available. Allow Notarie under System Settings › Privacy & Security › Calendars, then try again."
         case is CancellationError:
-            return "The operation was cancelled."
+            return "Cancelled."
         default:
             return "Try again. If the problem continues, quit and reopen Notarie."
         }
