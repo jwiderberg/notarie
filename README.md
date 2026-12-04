@@ -18,8 +18,8 @@ other tools. The audio stays on your Mac.
   before it names anyone
 - Offers to record when a calendar meeting with a Zoom, Meet or Teams link is
   about to start
-- Removes the other side's voice from your microphone when you use the Mac's
-  speakers
+- Keeps the other side's words out of your part of the transcript when you
+  take a call on the Mac's speakers, where your microphone also picks them up
 - Also transcribes meetings in a room, iPhone voice memos, and audio or video
   files
 - Saves each transcript as a Markdown file with the meeting details, and a
