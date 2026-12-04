@@ -5,8 +5,12 @@ name: Release
 # Trigger with a tag:   git tag v0.1.0 && git push origin v0.1.0
 # The tag must equal "v" + CFBundleShortVersionString in App/Info.plist.
 #
-# Dry run (no release, the zip is uploaded as a workflow artifact instead):
-#   gh workflow run release.yml -f publish=false
+# Dry run (no release, the zip is uploaded as a workflow artifact instead),
+# on an existing tag:
+#   gh workflow run release.yml --ref v<version> -f publish=false
+# Every run needs a v* tag: the build job holds the Developer ID and notary
+# secrets, and a branch anyone with push access can change must never reach
+# them. Only the owner can create v* tags (tag ruleset).
 # A dry run signs, notarizes and staples, but it does not attest the zip and
 # it never gets a token that can write. Only a run on a tag that publishes
 # gets the publish job, and only that job can attest.
@@ -64,6 +68,8 @@ concurrency:
 
 jobs:
   build:
+    # The signing secrets only for a tag (see the top of the file).
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: read
     outputs:

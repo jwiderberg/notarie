@@ -607,7 +607,7 @@ equal `v` + `CFBundleShortVersionString` in `App/Info.plist`, or the job fails
 before building. Secrets: `DEVELOPER_ID_P12_BASE64`, `DEVELOPER_ID_P12_PASSWORD`,
 `NOTARY_KEY_P8_BASE64`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`, loaded with
 `scripts/release-secrets.sh` (asks for the .p12 password, never prints a
-value). Dry run without publishing: `gh workflow run release.yml -f publish=false`
+value). Dry run without publishing, on an existing tag (the build job runs only for a `v*` ref, so a branch never reaches the signing secrets): `gh workflow run release.yml --ref v<version> -f publish=false`
 (zip lands as a workflow artifact). The Developer ID intermediate CA is
 fetched from apple.com and checked against a pinned SHA-256 in the workflow.
 The app was called Minnas until 0.3.0 (bundle id `com.jwiderberg.minnas`,
