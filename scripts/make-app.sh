@@ -87,6 +87,16 @@ if [[ ! -x "$BIN_PATH" ]]; then
     echo "FAIL: expected built binary at $BIN_PATH" >&2
     exit 1
 fi
+# A binary signed for distribution must be a release build without the
+# developer harnesses, however it was built (SKIP_BUILD reuses whatever
+# .build/$CONFIG holds). It answers before AppKit starts.
+if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
+    HARNESS_STATUS="$("$BIN_PATH" --harnesses 2>&1 || true)"
+    if [[ "$HARNESS_STATUS" != "harnesses: off" ]]; then
+        echo "FAIL: $BIN_PATH reports '$HARNESS_STATUS'; only a plain release build (no HARNESSES=1, not CONFIG=debug) may be signed with CODESIGN_IDENTITY." >&2
+        exit 1
+    fi
+fi
 
 echo "==> assembling $APP_DIR"
 rm -rf "$APP_DIR"

@@ -17,7 +17,7 @@ struct MarkdownSafeTests {
     @Test("titles a YAML parser would read as something else are quoted")
     func ambiguousTitlesAreQuoted() {
         for title in ["null", "Null", "~", "true", "False", "yes", "NO", "on", "off", "y", "n",
-                      "2026-12-04", "12:30", "42", "3.14", "1e3", "+1", ".5", ".inf", "-.nan", "0x1F",
+                      "2026-12-04", "12:30", "42", "3.14", "1e3", "+1", "+.5", "+.inf", ".5", ".inf", "-.nan", "0x1F",
                       "? question", "% directive", "@handle", "`code`", "'single", ", comma",
                       " leading space", "trailing space ", "", "a: b", "tag #1"] {
             #expect(MarkdownSafe.yamlString(title).hasPrefix("\""), "\(title) should be quoted")

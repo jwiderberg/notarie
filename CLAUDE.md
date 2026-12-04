@@ -67,14 +67,17 @@ local build does not prove the CI build.
 
 ## Harnesses
 
-Release builds refuse every flag except `--version`, `--settings`,
-`--cleanup-test` and `--self-test` (`HarnessGate`, decided at compile time):
+Release builds refuse every flag except `--version`, `--harnesses`,
+`--settings`, `--cleanup-test` and `--self-test` (`HarnessGate`, decided at compile time):
 inside an installed bundle a harness records, screenshots, reads the
 calendar or Voice Memos, or spends the OpenAI key with Notarie's grants and
 no menubar sign, for any process that runs `open -n -g Notarie.app --args …`.
 Debug builds (`swift run`, `swift test`) have them all; for the bundle
 harnesses below build with `HARNESSES=1 bash scripts/make-app.sh`
-(`-DNOTARIE_DEV_HARNESSES`; refuses `CODESIGN_IDENTITY`). Never install or
+(`-DNOTARIE_DEV_HARNESSES`). With `CODESIGN_IDENTITY` make-app.sh signs
+only a binary whose `--harnesses` prints `harnesses: off`, so neither a
+leftover HARNESSES=1 binary under SKIP_BUILD nor `CONFIG=debug` can be signed
+for distribution. Never install or
 ship that build. A new harness needs nothing extra; a new flag a release
 build should accept goes into `HarnessGate.releaseFlags`.
 

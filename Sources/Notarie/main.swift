@@ -23,6 +23,10 @@ if let flag = HarnessGate.refusedFlag(in: CommandLine.arguments) {
     FileHandle.standardError.write(Data("notarie: \(flag) is only available in a developer build (HARNESSES=1 bash scripts/make-app.sh)\n".utf8))
     exit(64)
 }
+if CommandLine.arguments.contains("--harnesses") {
+    print(HarnessGate.statusLine)
+    exit(0)
+}
 
 if CommandLine.arguments.contains("--version") {
     print("notarie \(AppInfo.version)")

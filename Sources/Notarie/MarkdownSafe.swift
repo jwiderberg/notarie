@@ -49,12 +49,10 @@ enum MarkdownSafe {
         // Indicators that start something other than a plain string.
         if "-?:,[]{}#&*!|>'\"%@`".unicodeScalars.contains(first) { return true }
         if first.properties.isWhitespace || last.properties.isWhitespace { return true }
-        // Numbers, dates, times, .inf/.nan: anything that starts like one.
+        // Numbers, dates, times, +.5, .inf/.nan: anything that starts like one.
         let chars = Array(value)
         if chars[0].isNumber { return true }
-        if chars.count > 1, "+.".contains(chars[0]), chars[1].isNumber || chars[1] == "i" || chars[1] == "n" || chars[1] == "I" || chars[1] == "N" {
-            return true
-        }
+        if "+.".contains(chars[0]) { return true }
         // A colon or hash can end the value or start a comment.
         if value.contains(":") || value.contains("#") { return true }
         // Escapes and control characters only survive in a quoted scalar.

@@ -20,7 +20,11 @@
 enum HarnessGate {
     /// Flags a release build accepts: none of them records, captures the
     /// screen, reads the calendar or Voice Memos, or calls OpenAI.
-    static let releaseFlags: Set<String> = ["--version", "--settings", "--cleanup-test", "--self-test"]
+    static let releaseFlags: Set<String> = ["--version", "--harnesses", "--settings", "--cleanup-test", "--self-test"]
+
+    /// What `notarie --harnesses` prints. scripts/make-app.sh refuses to sign
+    /// a binary for distribution unless it says "off".
+    static var statusLine: String { "harnesses: \(harnessesCompiledIn ? "on" : "off")" }
 
     #if DEBUG || NOTARIE_DEV_HARNESSES
     static let harnessesCompiledIn = true

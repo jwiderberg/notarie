@@ -17,7 +17,7 @@ struct HarnessGateTests {
 
     @Test("a release build allows version, settings and the self-checks")
     func releaseAllowsSafeFlags() {
-        for args in [[exe], [exe, "--version"], [exe, "--settings"], [exe, "--settings", "set", "recordingsKeepDays", "90"],
+        for args in [[exe], [exe, "--version"], [exe, "--harnesses"], [exe, "--settings"], [exe, "--settings", "set", "recordingsKeepDays", "90"],
                      [exe, "--cleanup-test"], [exe, "--self-test"]] {
             #expect(HarnessGate.refusedFlag(in: args, harnessesCompiledIn: false) == nil)
         }
