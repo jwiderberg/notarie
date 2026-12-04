@@ -9,6 +9,9 @@ other tools. The audio stays on your Mac.
 ## Features
 
 - Records meetings in any app, without a bot joining the call
+- Transcribes your iPhone Voice Memos: record a meeting or a conversation on
+  your phone, and once it has synced through iCloud, pick it from a list in
+  Notarie and get a transcript with the speakers told apart
 - Records your microphone and the sound from your Mac on separate tracks
 - Transcribes on your Mac with Whisper
 - Handles meetings in more than one language
@@ -20,8 +23,7 @@ other tools. The audio stays on your Mac.
   about to start
 - Keeps the other side's words out of your part of the transcript when you
   take a call on the Mac's speakers, where your microphone also picks them up
-- Also transcribes meetings in a room, iPhone voice memos, and audio or video
-  files
+- Also transcribes meetings in a room and any audio or video file
 - Saves each transcript as a Markdown file with the meeting details, and a
   JSON file if you want one
 - Can use OpenAI for transcription instead, with your own key
