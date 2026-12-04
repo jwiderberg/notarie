@@ -54,11 +54,6 @@ and keeps every transcript as a plain file on your Mac.
 - Can also save a JSON file with each line's speaker and timestamps, for your
   own scripts.
 
-### Privacy
-
-- No account and no usage data.
-- Audio stays on your Mac unless you use OpenAI.
-
 ## Requirements
 
 A Mac with Apple silicon (M1 or newer), macOS 15 or later, and about 3 GB of
