@@ -644,10 +644,14 @@ enum Outbox {
         return try decoder.decode(RecordingMeta.self, from: data)
     }
 
-    private static func slug(title: String, startedAt: Date) -> String {
+    /// `<yyyy-MM-dd-HHmm>-<title>` in local time, like the transcript's
+    /// file name, so a recording's folder and its transcript show the same
+    /// time. (Before 0.5.6 the time was UTC; older folders keep their names.)
+    static func slug(title: String, startedAt: Date, timeZone: TimeZone = .current) -> String {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd-HHmm"
-        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.timeZone = timeZone
         let prefix = formatter.string(from: startedAt)
 
         // Sanitize: strip combining marks, lowercase, replace runs of

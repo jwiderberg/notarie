@@ -63,7 +63,8 @@ enum MicCaptureError: Error {
 final class TapStats: @unchecked Sendable {
     var frameCount: UInt64 = 0
     var nonSilentFrames: UInt64 = 0
-    var peakAmplitude: Float = 0
+    var peakAmplitude: Float = 0  // since the meter last read it (snapshotPeak resets it)
+    var maxPeakAmplitude: Float = 0  // whole recording, for the stop line
     var writeErrors: UInt64 = 0
     var firstWriteError: String?
     // Wall-clock of the last non-silent buffer (auto-stop), stored as the
@@ -593,6 +594,7 @@ final class MicCapture: @unchecked Sendable {
                     stats.frameCount &+= UInt64(buffer.frameLength)
                     stats.nonSilentFrames &+= nonSilent
                     if localPeak > stats.peakAmplitude { stats.peakAmplitude = localPeak }
+                    if localPeak > stats.maxPeakAmplitude { stats.maxPeakAmplitude = localPeak }
                     if nonSilent > 0 {
                         stats.lastSignalBits.store(Date().epochBits, ordering: .relaxed)
                     }
@@ -674,7 +676,7 @@ final class MicCapture: @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         logResumePad()
-        micLog.notice("stop: frames=\(self.stats.frameCount, privacy: .public) nonSilentFrames=\(self.stats.nonSilentFrames, privacy: .public) peak=\(self.stats.peakAmplitude, privacy: .public) writeErrors=\(self.stats.writeErrors, privacy: .public) firstWriteError=\(self.stats.firstWriteError ?? "nil", privacy: .public) restarts=\(self.stats.restarts, privacy: .public) paddedSeconds=\(String(format: "%.1f", self.paddedSecondsTotal), privacy: .public)")
+        micLog.notice("stop: frames=\(self.stats.frameCount, privacy: .public) nonSilentFrames=\(self.stats.nonSilentFrames, privacy: .public) peak=\(self.stats.maxPeakAmplitude, privacy: .public) writeErrors=\(self.stats.writeErrors, privacy: .public) firstWriteError=\(self.stats.firstWriteError ?? "nil", privacy: .public) restarts=\(self.stats.restarts, privacy: .public) paddedSeconds=\(String(format: "%.1f", self.paddedSecondsTotal), privacy: .public)")
         // AVAudioFile flushes/closes on deinit.
         file = nil
     }
