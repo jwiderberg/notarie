@@ -121,7 +121,8 @@ uses a folder on your Mac runs only while the Mac is awake and the Claude
 app is open.
 
 If the transcripts folder is in your Obsidian vault, Claude's summaries show
-up in Obsidian too.
+up in Obsidian too. The [user guide](docs/guide.md#how-notarie-fits-your-workflow)
+has more example prompts.
 
 ## Privacy
 
@@ -151,8 +152,8 @@ Prices as of December 2026.
 ## Documentation
 
 - [User guide](docs/guide.md): recording, speakers and voice recognition,
-  calendars, transcription, your files, permissions, troubleshooting,
-  settings, uninstall
+  calendars, transcription, your files, using transcripts with Obsidian and
+  Claude, permissions, troubleshooting, settings, uninstall
 - [Building and developing](docs/development.md): build from source, verify a
   download, tests and releases
 

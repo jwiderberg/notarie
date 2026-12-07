@@ -201,6 +201,116 @@ Speech models are cached in
 models in `~/Library/Application Support/FluidAudio/Models`. An OpenAI key,
 if you add one, is kept in your login keychain.
 
+## How Notarie fits your workflow
+
+Notarie stops at the transcript. It does not summarise meetings, list action
+items or keep your notes. Those are left to the tools you already use, which
+read the Markdown files in your transcripts folder. Below are two examples,
+Obsidian for keeping and finding meetings, and Claude Cowork for working
+with what was said. They work well together.
+
+### Obsidian
+
+1. In Obsidian, create a folder in your vault for meetings, for example
+   `Meetings`.
+2. In Notarie, open Settings › General, click Choose… next to Transcripts
+   folder and pick that folder.
+3. Existing transcripts are written there within five minutes. New ones
+   appear when a recording has been transcribed.
+
+Obsidian shows the block at the top of each file as properties: `title`,
+`started_at`, `ended_at` and `calendar_event_url`, plus `attendees` and
+`location` with full meeting details on (Settings › General). You can search
+by them, sort the folder by them, or list meetings in a table. With the
+Dataview community plugin, for example:
+
+````
+```dataview
+TABLE started_at AS "Started", attendees AS "Guests"
+FROM "Meetings"
+SORT started_at DESC
+```
+````
+
+To connect a meeting to the rest of your notes, link to the transcript from a
+daily note or project note, for example `[[2026-12-04 1400 Weekly sync]]`.
+
+Keep your own notes in a separate note that links to the transcript, not in
+the transcript file. Notarie writes the transcript again when you name
+speakers or transcribe it again, and anything you typed into that file would
+be lost. Notarie never deletes files in the folder, and leaves files it did
+not write alone, so a `Summaries` or `Notes` folder next to the transcripts
+is safe.
+
+### Claude Cowork
+
+Cowork is a mode in the Claude desktop app where Claude can read and write
+files in a folder you choose.
+
+1. Open the Claude desktop app and start a Cowork task.
+2. Choose your transcripts folder (or the Obsidian vault that holds it) as
+   the folder Claude works in.
+3. If macOS asks whether Claude may open your Documents folder, allow it.
+   Without that, Claude cannot read transcripts saved in Documents.
+
+Then ask in plain words. Some prompts that work well with transcripts:
+
+After a meeting:
+
+- "Summarise today's meeting with Anna in five bullet points and list what
+  I agreed to do, with deadlines if any were mentioned."
+- "Write a short follow-up email to the guests of yesterday's planning
+  meeting with the decisions and next steps."
+- "What questions did the customer ask in this morning's call that we did
+  not answer?"
+
+Across meetings:
+
+- "What have we decided about the budget in the meetings this month? Quote
+  who said it and link to the transcript."
+- "List every action item assigned to me in the last two weeks that does not
+  appear as done in a later meeting."
+- "How has the launch date changed across the weekly syncs since October?"
+
+Before a meeting:
+
+- "I'm meeting Lars tomorrow. Summarise what we discussed in our last three
+  meetings and what I promised him."
+- "Prepare an agenda for Thursday's steering group from the open points in
+  the last two steering group transcripts."
+
+Speaker labels help. Name the speakers in Notarie (Recordings › the
+recording › Speakers…) before you ask about who said what; otherwise Claude
+sees "Them (A)" and "Them (B)".
+
+### Ongoing use
+
+For a summary of every meeting without asking each time, set up a scheduled
+task in Cowork. An example to run every weekday at 18:00:
+
+> Read the transcripts in this folder that started today. For each one,
+> write a note in the Summaries folder with the same file name, containing a
+> link to the transcript, a five-line summary, the decisions, and the action
+> items with who owns them. Then add today's open action items to
+> Summaries/Open actions.md, and remove items that a meeting today marked as
+> done.
+
+And a weekly one, for Friday afternoons:
+
+> Read this week's summaries in the Summaries folder and write
+> Summaries/Week <week number>.md with the main decisions, the open action
+> items by owner, and anything that came up in more than one meeting.
+
+A scheduled task that uses a folder on your Mac runs only while the Mac is
+awake and the Claude app is open. If the transcripts folder is inside your
+Obsidian vault, the summaries Claude writes show up in Obsidian too, next to
+the transcripts.
+
+Other tools work the same way: anything that can read a folder of Markdown
+files can use your transcripts. For your own scripts, the JSON file beside
+each transcript (see [Your transcripts](#your-transcripts)) has each line's
+speaker and times.
+
 ## Privacy
 
 Audio, transcripts and calendar data stay on your Mac. The only exception is
