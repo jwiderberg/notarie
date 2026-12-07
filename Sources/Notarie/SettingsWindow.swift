@@ -218,18 +218,32 @@ enum SettingsUI {
     }
 
     /// A tab page: the grid pinned to the top-left with standard margins,
-    /// so short tabs don't float in the middle of the window.
+    /// inside a scroll view, so every tab fits the same fixed window. A tab
+    /// taller than the window scrolls instead of resizing it; short tabs
+    /// show no scroll bar.
     static func page(_ content: NSView) -> NSView {
-        let page = NSView()
+        let document = FlippedListView()
+        document.translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false
-        page.addSubview(content)
+        document.addSubview(content)
+
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.borderType = .noBorder
+        scroll.documentView = document
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: page.topAnchor, constant: 18),
-            content.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 20),
-            content.trailingAnchor.constraint(lessThanOrEqualTo: page.trailingAnchor, constant: -20),
-            content.bottomAnchor.constraint(lessThanOrEqualTo: page.bottomAnchor, constant: -18),
+            content.topAnchor.constraint(equalTo: document.topAnchor, constant: 18),
+            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 20),
+            content.trailingAnchor.constraint(lessThanOrEqualTo: document.trailingAnchor, constant: -20),
+            content.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -18),
+            document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
         ])
-        return page
+        return scroll
     }
 }
 
@@ -284,6 +298,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
         var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     }
+
+    /// One size for every tab: a tab that needs more height scrolls.
+    static let contentSize = NSSize(width: 700, height: 600)
 
     private let onRunSetup: () -> Void
     private let onClose: () -> Void
@@ -357,7 +374,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         self.onRunSetup = onRunSetup
         self.onClose = onClose
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 660, height: 590),
+            contentRect: NSRect(x: 0, y: 0, width: Self.contentSize.width, height: Self.contentSize.height),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered, defer: false
         )
@@ -415,6 +432,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             tabView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             tabView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
             tabView.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
+            content.widthAnchor.constraint(equalToConstant: Self.contentSize.width),
+            content.heightAnchor.constraint(equalToConstant: Self.contentSize.height),
         ])
     }
 
