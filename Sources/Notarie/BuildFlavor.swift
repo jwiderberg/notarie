@@ -26,7 +26,7 @@ enum BuildFlavor {
     /// frontmatter, for a recording made on this Mac.
     static let device = "mac"
     /// The version a binary outside the bundle reports.
-    static let fallbackVersion = "0.5.5"
+    static let fallbackVersion = "0.5.6"
     /// The folder under ~/Documents first-run setup suggests.
     static let suggestedTranscriptsFolderName = "Notarie Transcripts"
     /// Placeholder of Settings › Transcription › Languages.
