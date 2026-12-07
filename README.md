@@ -86,6 +86,43 @@ transcribe it again.
 Tell the people in the meeting that you are recording. In many places the law
 requires their consent.
 
+## How Notarie fits your workflow
+
+Notarie stops at the transcript. Summaries, action items and your own notes
+are left to the tools you already use, which read the Markdown files in your
+transcripts folder.
+
+### Obsidian
+
+Choose a folder inside your vault as the transcripts folder, for example
+`Meetings` (Settings › General › Choose…). New transcripts appear in
+Obsidian as soon as they are written. The title, date and calendar link at
+the top of each file show as properties, so you can search and sort meetings
+by them and link to a meeting from a daily or project note.
+
+Keep your own notes in a separate note that links to the transcript. Notarie
+writes the transcript again when you name speakers or transcribe it again,
+and edits made in that file would be lost.
+
+### Claude Cowork
+
+In the Claude desktop app, start a Cowork task and choose the transcripts
+folder as the folder Claude works in. macOS may ask whether Claude can open
+your Documents folder. Then ask in plain words, for example:
+
+- "Summarise today's meeting with Anna and list what I agreed to do."
+- "What did we decide about the budget in the meetings this month?"
+- "Write a follow-up email from yesterday's planning meeting."
+
+For ongoing use, set up a scheduled task in Cowork, for example every
+weekday at 18:00: read today's transcripts, write a summary of each into a
+`Summaries` folder and list the open action items. A scheduled task that
+uses a folder on your Mac runs only while the Mac is awake and the Claude
+app is open.
+
+If the transcripts folder is in your Obsidian vault, Claude's summaries show
+up in Obsidian too.
+
 ## Privacy
 
 Recording, transcription and speaker recognition run on your Mac. Audio is
