@@ -445,7 +445,7 @@ of a meeting while the menubar keeps saying "recording". The rules:
   Permissions; AppKit; every control writes through `Settings.shared`),
   `Onboarding` (4 steps on first launch, `settings.onboardingCompleted`;
   step 1 requires a transcripts folder and suggests
-  `~/Documents/Notarie Transcripts`; "Run Setup Again" in General; the
+  `~/Notarie Transcripts`, outside Documents so background scripts can read it; "Run Setup Again" in General; the
   calendar poll starts only after Finish), `CalendarEventKit`
   (`settings.calendarSource` off|eventkit).
 - **Distribution:** `scripts/install.sh` (build from source, local signing

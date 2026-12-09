@@ -200,6 +200,21 @@ struct MarkdownFolderSink: TranscriptSink {
     /// whitespace runs collapse, and the result is capped at 120 UTF-8
     /// bytes on a Character boundary — the title comes from whoever sent
     /// the invite, and APFS caps a name at 255 bytes.
+    /// Folders macOS keeps from background jobs (launchd agents, cron)
+    /// without asking: such a job, a script uploading the transcripts say,
+    /// reads them as empty. Apps the user opens can ask and are fine.
+    static func isHiddenFromBackgroundJobs(_ folder: URL,
+                                           home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        let path = folder.standardizedFileURL.resolvingSymlinksInPath().path
+        let homePath = home.standardizedFileURL.resolvingSymlinksInPath().path
+        return ["Documents", "Desktop", "Downloads", "Library/Mobile Documents"].contains { name in
+            let protected = homePath + "/" + name
+            return path == protected || path.hasPrefix(protected + "/")
+        }
+    }
+
+    static let hiddenFromBackgroundJobsNote = "Scripts that run in the background, such as an upload of the transcripts, can't read this folder: macOS keeps Documents, Desktop, Downloads and iCloud Drive from them. Choose a folder elsewhere if you use one."
+
     static func fileSafeTitle(_ title: String) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in title.unicodeScalars {

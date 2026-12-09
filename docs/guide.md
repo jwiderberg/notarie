@@ -3,7 +3,8 @@
 ## Setup
 
 On first launch a setup window asks where to keep your transcripts (the
-suggested folder in Documents is fine) and asks for the microphone. It then
+suggested folder, Notarie Transcripts in your home folder, is fine) and asks
+for the microphone. It then
 sends you to System Settings › Privacy & Security › Screen & System Audio
 Recording, where you switch Notarie on so it can record the call's audio. If
 macOS offers to quit and reopen Notarie, let it. The last step offers cloud
@@ -181,6 +182,13 @@ text, language), the invite's guests with their email addresses and the
 transcription method. Turning it on writes one for every transcript still in
 Notarie's internal recording data. The format is described at the top of
 `Sources/Notarie/TranscriptJSON.swift`.
+
+If a script or background job (launchd, cron) is going to read the
+transcripts, keep the folder out of Documents, Desktop, Downloads and iCloud
+Drive. macOS blocks background jobs from those folders without asking, and
+the job sees an empty folder. The suggested folder in your home folder has
+no such limit. Apps you open yourself, such as Obsidian or Claude, can ask
+for access and are not affected.
 
 Notarie adds and updates files in that folder and never deletes anything
 there. Until you choose a folder, transcripts stay in the working data; once

@@ -501,7 +501,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         folderPathLabel.textColor = folder == nil ? .secondaryLabelColor : .labelColor
         folderRevealButton.isEnabled = folder != nil
         folderOffButton.isEnabled = folder != nil && SettingsStorage.isSet(.transcriptsFolderPath)
-        SettingsUI.show(folderMessage, info: SettingsUI.overrideNote(for: .transcriptsFolderPath))
+        SettingsUI.show(folderMessage, info: SettingsUI.overrideNote(for: .transcriptsFolderPath)
+            ?? folder.flatMap { MarkdownFolderSink.isHiddenFromBackgroundJobs($0) ? MarkdownFolderSink.hiddenFromBackgroundJobsNote : nil })
 
         detailsCheckbox.state = Config.markdownFullMeetingDetails() ? .on : .off
         jsonCheckbox.state = Config.writeTranscriptJSON() ? .on : .off

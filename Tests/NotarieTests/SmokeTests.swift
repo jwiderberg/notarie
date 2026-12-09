@@ -13,4 +13,16 @@ import Testing
         let start = Date(timeIntervalSince1970: 1_796_641_154)  // 2026-12-07 10:59:14 UTC
         #expect(Outbox.slug(title: "ARO Sync", startedAt: start, timeZone: dubai) == "2026-12-07-1459-aro-sync")
     }
+
+    @Test("folders background jobs can't read are recognised")
+    func hiddenFromBackgroundJobs() {
+        let home = URL(fileURLWithPath: "/Users/someone")
+        for path in ["Documents", "Documents/Notarie Transcripts", "Desktop/x", "Downloads",
+                     "Library/Mobile Documents/com~apple~CloudDocs/Notes"] {
+            #expect(MarkdownFolderSink.isHiddenFromBackgroundJobs(home.appendingPathComponent(path), home: home), "\(path)")
+        }
+        for path in ["Notarie Transcripts", "Notes/Meetings", "DocumentsArchive", "Library/Application Support/x"] {
+            #expect(!MarkdownFolderSink.isHiddenFromBackgroundJobs(home.appendingPathComponent(path), home: home), "\(path)")
+        }
+    }
 }

@@ -3,8 +3,11 @@
 //
 //   1. Welcome + where transcripts go. A folder is required to continue —
 //      a transcript nobody can find is the failure this app exists to
-//      prevent. ~/Documents/Notarie Transcripts is suggested and created
-//      only when the user moves on with it.
+//      prevent. ~/Notarie Transcripts is suggested and created only when
+//      the user moves on with it. Not in Documents: macOS keeps Documents,
+//      Desktop, Downloads and iCloud Drive from background jobs (launchd,
+//      cron) without a prompt, so a script reading the transcripts there
+//      silently sees an empty folder.
 //   2. Microphone. Next waits for the grant: without it a recording has
 //      no "Me" side at all.
 //   3. System audio. Explains the engine in use and the grant it needs.
@@ -41,6 +44,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
     // Step 1
     private var pendingFolder: URL
+    private let folderWarning = SettingsUI.note(MarkdownFolderSink.hiddenFromBackgroundJobsNote, width: 520)
     private let folderLabel = NSTextField(labelWithString: "")
     private let folderMessage = SettingsUI.messageLabel(width: 500)
 
@@ -62,7 +66,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
 
     static var suggestedFolder: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Documents/\(BuildFlavor.suggestedTranscriptsFolderName)", isDirectory: true)
+            .appendingPathComponent(BuildFlavor.suggestedTranscriptsFolderName, isDirectory: true)
     }
 
     /// `onDone` runs once, when the window closes — finished or not.
@@ -154,7 +158,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         folderLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 420).isActive = true
         let choose = NSButton(title: "Choose…", target: self, action: #selector(chooseFolder))
         let note = SettingsUI.note("Each transcript is saved there as a Markdown file. Notarie creates the folder if it isn't there. You can change it later in Settings.", width: 520)
-        return SettingsUI.vstack([intro, NSView.spacer(8), question, SettingsUI.hstack([folderLabel, choose]), note, folderMessage], spacing: 8)
+        return SettingsUI.vstack([intro, NSView.spacer(8), question, SettingsUI.hstack([folderLabel, choose]), note, folderWarning, folderMessage], spacing: 8)
     }
 
     private func buildMicrophone() -> NSView {
@@ -231,6 +235,7 @@ final class OnboardingWindowController: NSWindowController, NSWindowDelegate {
         switch step {
         case 0:
             folderLabel.stringValue = (pendingFolder.path as NSString).abbreviatingWithTildeInPath
+            SettingsUI.setHidden(folderWarning, !MarkdownFolderSink.isHiddenFromBackgroundJobs(pendingFolder))
             nextButton.isEnabled = true
         case 1:
             let status = Permissions.microphone()
