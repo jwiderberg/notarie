@@ -96,6 +96,28 @@ struct TranscriptJSONTests {
         #expect(sink.isDelivered(meta))
     }
 
+    @Test("choosing another folder writes the transcript there and leaves the old file")
+    func aNewFolderGetsTheTranscriptAgain() async throws {
+        let (slot, oldFolder) = try Self.tempSlot()
+        var meta = Self.meta()
+        try "# Weekly sync\n".write(to: slot.transcriptURL, atomically: true, encoding: .utf8)
+        let old = MarkdownFolderSink(folder: oldFolder)
+        let first = try await old.deliver(slot: slot, meta: meta)
+        meta.deliveries = [MarkdownFolderSink.sinkID: first]
+        #expect(old.isDelivered(meta))
+
+        let newFolder = oldFolder.deletingLastPathComponent().appendingPathComponent("moved", isDirectory: true)
+        let moved = MarkdownFolderSink(folder: newFolder)
+        #expect(!moved.isDelivered(meta))
+        let second = try await moved.deliver(slot: slot, meta: meta)
+        let location = try #require(second.location)
+        #expect(URL(fileURLWithPath: location).deletingLastPathComponent().resolvingSymlinksInPath().path
+                == newFolder.resolvingSymlinksInPath().path)
+        #expect(FileManager.default.fileExists(atPath: try #require(first.location)))
+        meta.deliveries = [MarkdownFolderSink.sinkID: second]
+        #expect(moved.isDelivered(meta))
+    }
+
     @Test func aNewNameNeedsTheJSONNameFreeToo() async throws {
         let (slot, folder) = try Self.tempSlot()
         let meta = Self.meta()

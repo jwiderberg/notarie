@@ -308,7 +308,9 @@ of a meeting while the menubar keeps saying "recording". The rules:
   `Outbox.mutateMeta` (one process-wide lock — a CLI beside the app can still
   race it); the folder sink owns a file only via the slot's recorded
   location, refuses symlinks/out-of-folder paths, and writes temp + rename.
-  Choosing a folder backfills every existing slot on the next 5-minute tick.
+  Choosing a folder backfills every existing slot on the next 5-minute tick:
+  `isDelivered` counts a file only inside the folder set now, so a new
+  folder gets every transcript still in the outbox (old files stay put).
 - **Two system-audio engines** behind `SystemAudioEngine`: `taps` (default;
   `SystemAudioTapCapture`: Core Audio process tap on a private aggregate
   device, needs the "System Audio Recording" grant, excludes apps natively by

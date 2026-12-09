@@ -79,10 +79,16 @@ struct MarkdownFolderSink: TranscriptSink {
         return SinkDelivery(delivered_at: Date(), location: markdown.path)
     }
 
-    /// Delivered means the .md was written for this transcript, and with
-    /// the JSON setting on, that its .json is there too.
+    /// Delivered means the .md was written for this transcript into the
+    /// folder that is set now, and with the JSON setting on, that its .json
+    /// is there too. A file in a folder chosen earlier doesn't count, so
+    /// choosing another folder writes every transcript Notarie still has
+    /// into the new one (the old files are left where they are).
     func isDelivered(_ meta: RecordingMeta) -> Bool {
         guard let location = meta.deliveries?[id]?.location else { return false }
+        let parent = URL(fileURLWithPath: location).deletingLastPathComponent()
+            .resolvingSymlinksInPath().standardizedFileURL
+        guard parent.path == resolvedFolder.path else { return false }
         guard Config.writeTranscriptJSON() else { return true }
         return Self.entryType(Self.jsonURL(beside: URL(fileURLWithPath: location))) == .regular
     }

@@ -193,7 +193,9 @@ for access and are not affected.
 Notarie adds and updates files in that folder and never deletes anything
 there. Until you choose a folder, transcripts stay in the working data; once
 you choose one, every existing transcript is written out within five
-minutes.
+minutes. The same happens when you choose a different folder: the
+transcripts Notarie still has are written into the new one, and the files
+in the old folder are left where they are.
 
 The working data lives in `~/Library/Application Support/notarie/`, with one
 internal folder per recording. It includes the audio, `meta.json` with the
