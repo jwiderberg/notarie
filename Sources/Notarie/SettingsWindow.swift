@@ -859,7 +859,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         var codes: [String] = []
         for entry in typed {
             guard let code = LanguageNames.code(for: entry) else {
-                SettingsUI.show(languagesMessage, error: "“\(entry)” isn't a language \(SettingsUI.appName) knows. Type its name or its two-letter code, such as Swedish or sv.")
+                SettingsUI.show(languagesMessage, error: "“\(entry)” isn't a language \(SettingsUI.appName) can transcribe. Type its name or its code, such as Swedish or sv.")
                 return
             }
             if !codes.contains(code) { codes.append(code) }

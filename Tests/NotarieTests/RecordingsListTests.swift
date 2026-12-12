@@ -112,6 +112,14 @@ import Testing
         #expect(LanguageNames.code(for: "auto", locale: english) == nil)
         #expect(LanguageNames.code(for: "zzz", locale: english) == nil)
         #expect(LanguageNames.code(for: "zz", locale: english) == nil)
+        // A language the system knows and Whisper doesn't.
+        #expect(LanguageNames.code(for: "zu", locale: english) == nil)
+        #expect(LanguageNames.code(for: "Zulu", locale: english) == nil)
+        // Three-letter codes by name too.
+        #expect(LanguageNames.code(for: "Cantonese", locale: english) == "yue")
+        #expect(LanguageNames.code(for: "Hawaiian", locale: english) == "haw")
+        #expect(LanguageNames.code(for: "he", locale: english) == "he")
+        for code in LanguageNames.supported { #expect(LanguageNames.code(for: code, locale: english) == code) }
         #expect(LanguageNames.code(for: "Klingonish", locale: english) == nil)
         #expect(LanguageNames.code(for: "", locale: english) == nil)
     }

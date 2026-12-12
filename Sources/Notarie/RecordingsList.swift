@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import WhisperKit
 
 /// The language of one transcription: detected among the Settings
 /// languages, or one language for the whole recording.
@@ -220,24 +221,25 @@ enum LanguageNames {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
-    /// What someone typed, as a code: a language's name ("Swedish",
-    /// "svenska") or the code itself. nil when it is neither.
+    /// The codes Whisper transcribes. Any other one would be stored and
+    /// then transcribed as English.
+    static let supported: Set<String> = Constants.languageCodes
+
+    /// What someone typed, as the code of a language Whisper transcribes:
+    /// its name ("Swedish", "svenska", Whisper's own "cantonese") or the
+    /// code itself. nil when it is neither.
     static func code(for typed: String, locale: Locale = .current) -> String? {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !text.isEmpty else { return nil }
         let english = Locale(identifier: "en")
-        for language in Locale.LanguageCode.isoLanguageCodes {
-            let code = language.identifier
-            guard code.count == 2 else { continue }
+        if supported.contains(text) { return text }
+        if let code = Constants.languages[text] { return code }
+        for code in supported.sorted() {
             for names in [locale, english, Locale(identifier: code)]
             where names.localizedString(forLanguageCode: code)?.lowercased() == text {
                 return code
             }
         }
-        // A code counts only when it is a language's: "zzz" would be stored
-        // and then transcribed as English.
-        let isCode = (2...3).contains(text.count) && text.allSatisfy { $0.isASCII && $0.isLetter }
-        let known = english.localizedString(forLanguageCode: text).map { $0.lowercased() != text } ?? false
-        return isCode && known && text != "auto" ? text : nil
+        return nil
     }
 }
