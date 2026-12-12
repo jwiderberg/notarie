@@ -140,6 +140,7 @@ downloaded from Hugging Face on first use. Details are in the
 | Notarie | No | Any | On the Mac; OpenAI with your key if you choose | Free, open source | Markdown files in your folder | Picks them from a list and transcribes them |
 | [MacWhisper](https://macwhisper.com) | No | Zoom, Teams, Webex and more | On the Mac | Free; meetings and speakers need Pro, €64 once | In the app; exports .md, .txt, .docx and more | One at a time, shared to its iPhone app |
 | [Granola](https://www.granola.ai) | No | Any | In the cloud | Free with 30 days of notes; $14 a month per person | Granola's cloud | No |
+| [ElevenAI](https://elevenlabs.io/elevenai) | No | Any | In the cloud | Free during the early-access beta (Mac); later price not announced | On your Mac; ElevenLabs' cloud when shared | No |
 | [Otter](https://otter.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 300 minutes a month; Pro $8.33 a month, billed yearly | Otter's cloud | No |
 | [Read AI](https://www.read.ai/pricing) | Yes | Zoom, Teams, Meet | In the cloud | Free 5 meetings a month; Pro $15 a month, billed yearly | Read AI's cloud | No |
 | Teams intelligent recap | Built in | Teams only | Microsoft's cloud | Teams Premium $10 or Copilot $30 a month per person | Microsoft 365 | No |
