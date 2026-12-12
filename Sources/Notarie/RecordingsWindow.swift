@@ -286,6 +286,9 @@ final class RecordingsWindowController: NSWindowController, NSWindowDelegate, NS
         // The same recording, nothing new about it: leave the side as it
         // is. Names being typed are never rebuilt from under the user.
         if let item, let shown, item.slug == shown.slug, item == shown || dirty { return }
+        // A search that leaves the chosen recording out mustn't take typed
+        // names with it: its side stays until they are saved or given up.
+        if item == nil, dirty { return }
         player.stop()
         shown = item
         speakers = nil

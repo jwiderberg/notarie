@@ -234,7 +234,10 @@ enum LanguageNames {
                 return code
             }
         }
+        // A code counts only when it is a language's: "zzz" would be stored
+        // and then transcribed as English.
         let isCode = (2...3).contains(text.count) && text.allSatisfy { $0.isASCII && $0.isLetter }
-        return isCode && text != "auto" ? text : nil
+        let known = english.localizedString(forLanguageCode: text).map { $0.lowercased() != text } ?? false
+        return isCode && known && text != "auto" ? text : nil
     }
 }

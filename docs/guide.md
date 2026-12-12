@@ -60,8 +60,8 @@ The letters are then replaced by names from four sources:
 
 - The calendar. In a 1:1 the other guest's name labels their side straight
   away. In a larger meeting the guests are offered as names to choose from.
-- The call window. With "Read the call window for names" on (Settings ›
-  Transcription), Notarie looks at the meeting window every 2 seconds while
+- The call window. With "Read names from the call window" on (Settings ›
+  Speakers), Notarie looks at the meeting window every 2 seconds while
   it records. It reads the names on the video tiles, who is highlighted as
   speaking and any live captions, and matches them to the voices. Names are
   then spelled the way the screen spells them, and caption lines the
@@ -364,9 +364,9 @@ Notarie. Settings › Permissions shows where each one stands.
 | Permission | Used for | Without it |
 | --- | --- | --- |
 | Microphone | Your side of the meeting. | Nothing can be recorded. |
-| System Audio Recording | The call's audio when Call audio is "System Audio Recording (default)". | Your side is recorded, the other side is silent. Notarie warns when a track is silent after 15 seconds. |
-| Screen Recording, only with "Screen Recording (try this if the other side is silent)" | The call's audio when that Call audio choice is selected. | The recording doesn't start. |
-| Screen Recording, only with "Read the call window for names" | A screenshot of the meeting window every 2 seconds, read on the Mac. | Voices keep their letters. |
+| System Audio Recording | The call's audio when "Record the call with" is System Audio Recording, the default. | Your side is recorded, the other side is silent. Notarie warns when a track is silent after 15 seconds. |
+| Screen Recording, only when "Record the call with" is Screen Recording | The call's audio. | The recording doesn't start. |
+| Screen Recording, only with "Read names from the call window" | A screenshot of the meeting window every 2 seconds, read on the Mac. | Voices keep their letters. |
 | Calendars, optional | The prompt before meetings and names from invites. | No prompts; start recordings from the menu. |
 | Full Disk Access, optional | Reading the Voice Memos library. Choose Import Voice Memos… once so Notarie appears in the Full Disk Access list. Then turn it on in System Settings and relaunch Notarie. | Import Voice Memos… can't read the library. |
 

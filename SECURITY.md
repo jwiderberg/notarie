@@ -4,9 +4,9 @@
 
 Notarie is a single-user Mac app that runs under your macOS account. It can
 access the microphone and call audio. Call audio uses System Audio Recording
-permission by default, or Screen Recording permission if you choose "Screen
-Recording (try this if the other side is silent)". With "Read the call window
-for names" on, it also uses Screen Recording permission to read the meeting
+permission by default, or Screen Recording permission if you choose Screen
+Recording for the call audio. With "Read names from the call window" on, it
+also uses Screen Recording permission to read the meeting
 window's text during a recording. It can read your calendar and, if you allow
 it, the Voice Memos library. It stores recordings and transcripts on your disk
 and does not provide an account, server component or multi-user mode.

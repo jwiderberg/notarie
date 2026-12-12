@@ -426,6 +426,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         tabChanged()
     }
 
+    /// Coming back from the Voices window: its answers change the summary.
+    func windowDidBecomeKey(_ notification: Notification) { reloadSpeakers() }
+
     func windowWillClose(_ notification: Notification) {
         refreshTimer?.invalidate()
         refreshTimer = nil
@@ -464,6 +467,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private func tabChanged() {
         let raw = tabView.selectedTabViewItem?.identifier as? String
         window?.title = raw.flatMap(Tab.init(rawValue:))?.title ?? "\(SettingsUI.appName) Settings"
+        reloadSpeakers()
         refreshStatuses()
     }
 
@@ -902,6 +906,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             return
         }
         Settings.shared.set(Setting.recognizeVoices, voicesCheckbox.state == .on)
+        reloadSpeakers()
     }
 
     private func confirmVoices() -> Bool {

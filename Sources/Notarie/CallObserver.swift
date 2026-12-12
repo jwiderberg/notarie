@@ -1,6 +1,6 @@
 //
-// Reads the call window while a recording runs (Settings › Transcription ›
-// "Read the call window for names"; READ_CALL_WINDOW).
+// Reads the call window while a recording runs (Settings › Speakers ›
+// "Read names from the call window"; READ_CALL_WINDOW).
 //
 // Every 2 seconds: find the call window (again every 10 s, or after a
 // failed capture, since the meeting window can change), take a screenshot,

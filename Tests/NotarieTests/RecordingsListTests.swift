@@ -110,6 +110,8 @@ import Testing
         #expect(LanguageNames.code(for: "sv", locale: english) == "sv")
         #expect(LanguageNames.code(for: "yue", locale: english) == "yue")
         #expect(LanguageNames.code(for: "auto", locale: english) == nil)
+        #expect(LanguageNames.code(for: "zzz", locale: english) == nil)
+        #expect(LanguageNames.code(for: "zz", locale: english) == nil)
         #expect(LanguageNames.code(for: "Klingonish", locale: english) == nil)
         #expect(LanguageNames.code(for: "", locale: english) == nil)
     }

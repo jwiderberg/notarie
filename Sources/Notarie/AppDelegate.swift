@@ -572,8 +572,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The newest recordings, one click from their window; what can
             // be done with one is there, not in submenus.
             let recent = recordingItems(limit: 3)
+            menu.addItem(.separator())
             if !recent.isEmpty {
-                menu.addItem(.separator())
                 menu.addItem(.sectionHeader(title: "Recent"))
                 for item in recent {
                     let row = NSMenuItem(title: item.title, action: #selector(showRecording(_:)), keyEquivalent: "")
@@ -583,14 +583,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     row.representedObject = item.slug
                     menu.addItem(row)
                 }
-                menu.addItem(
-                    NSMenuItem(
-                        title: "Show All Recordings…",
-                        action: #selector(showRecordings),
-                        keyEquivalent: "0"
-                    )
-                )
             }
+            // Always there: with no recordings yet the window says so and
+            // still leads to the folder in Finder.
+            menu.addItem(
+                NSMenuItem(
+                    title: "Show All Recordings…",
+                    action: #selector(showRecordings),
+                    keyEquivalent: "0"
+                )
+            )
             menu.addItem(.separator())
             menu.addItem(
                 NSMenuItem(
