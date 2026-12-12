@@ -795,7 +795,7 @@ if CommandLine.arguments.contains("--voice-windows") {
                                clipStart: 0, clipEnd: 5, suggestedName: suggested)
         }
         let anna = sample("Weekly planning", -2, 600), again = sample("Budget review", -2.1, 300)
-        data.samples = [anna, again, sample("Product sync with a rather long meeting title that won't fit", 0.1, 900, "Robert Andersson"),
+        data.samples = [anna, again, sample("Product sync", 0.1, 900, "Robert Andersson"),
                         sample("Design review", 0.3, 45), sample("Standup", 0.2, 130)]
         data.assign(anna.id, name: "Anna Berg")
         data.assign(again.id, name: "Anna Berg")
@@ -821,9 +821,10 @@ if CommandLine.arguments.contains("--voice-windows") {
     let recordings = RecordingsWindowController(actions: RecordingsActions(
         list: { [
             recording("a", "Product sync", hoursAgo: 1, minutes: 32, .saved, "saved"),
-            recording("b", "Interview with a rather long title that will not fit in the list", hoursAgo: 3, minutes: 61, .transcribing, "transcribing"),
-            recording("c", "Customer call", hoursAgo: 26, minutes: 48, .failed, "couldn't be saved to Notes"),
+            recording("b", "Interview, senior designer", hoursAgo: 3, minutes: 61, .transcribing, "transcribing"),
+            recording("c", "Customer call", hoursAgo: 26, minutes: 48, .saved, "saved"),
             recording("d", "Weekly planning", hoursAgo: 24 * 12, minutes: 25, .saved, "saved"),
+            recording("e", "Budget review with a rather long title that will not fit in the list", hoursAgo: 24 * 20, minutes: 40, .failed, "couldn't be saved to Notes"),
         ] },
         speakers: { _ in RecordingSpeakers(generation: results.generation, voices: voiceList,
                                            suggestions: ["Anna Berg", "Robert Andersson", "Sam Lee"], events: ["Product sync"]) },
