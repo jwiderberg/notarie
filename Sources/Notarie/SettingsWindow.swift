@@ -1,7 +1,8 @@
 //
 // The Settings window: every user-facing setting, so the .env file is only
-// ever a developer override. Five tabs — General, Transcription, Cloud,
-// Calendar, Permissions.
+// ever a developer override. Six tabs as toolbar icons — General,
+// Transcription, Speakers, Calendar, Cloud, Permissions — each a page of
+// grouped rows (FormGroups.swift).
 //
 // Controls show the EFFECTIVE value (Config's resolver: env > Settings >
 // .env > default) and write through Settings.shared, so what the window
@@ -12,7 +13,6 @@
 // Validation happens before the write and is shown inline under the field;
 // nothing is stored that the resolver would later have to reject.
 //
-// AppKit with programmatic NSGridView layout, like the Voice Memos picker.
 // The Permissions helpers (status + System Settings deep links) are shared
 // with the onboarding window.
 //
@@ -47,8 +47,8 @@ struct PermissionStatus {
 extension SystemAudioEngineKind {
     var displayName: String {
         switch self {
-        case .sck: return "Screen Recording (try this if the other side is silent)"
-        case .taps: return "System Audio Recording (default)"
+        case .sck: return "Screen Recording"
+        case .taps: return "System Audio Recording"
         }
     }
 }
@@ -222,7 +222,7 @@ enum SettingsUI {
     /// taller than the window scrolls instead of resizing it; short tabs
     /// show no scroll bar.
     static func page(_ content: NSView) -> NSView {
-        let document = FlippedListView()
+        let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(content)
@@ -250,101 +250,121 @@ enum SettingsUI {
 private final class FlippedListView: NSView {
     override var isFlipped: Bool { true }
 }
+// MARK: - Window
 
-/// Two-column form: right-aligned labels, controls with notes under them.
+/// A tab's page. Its content can be replaced (Permissions is rebuilt when
+/// the capture engine changes).
 @MainActor
-private final class FormGrid {
-    let grid = NSGridView(numberOfColumns: 2, rows: 0)
-
-    init() {
-        grid.rowSpacing = 6
-        grid.columnSpacing = 12
-        grid.column(at: 0).xPlacement = .trailing
-        grid.column(at: 1).width = SettingsUI.controlColumnWidth
-        grid.rowAlignment = .firstBaseline
+private final class TabPage: NSViewController {
+    init(_ content: NSView) {
+        super.init(nibName: nil, bundle: nil)
+        view = NSView(frame: NSRect(origin: .zero, size: SettingsWindowController.contentSize))
+        setContent(content)
     }
 
-    func row(_ title: String?, _ view: NSView) {
-        let label: NSView = title.map { NSTextField(labelWithString: $0) } ?? NSGridCell.emptyContentView
-        grid.addRow(with: [label, view])
-    }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
 
-    func row(_ title: String?, _ views: [NSView]) {
-        row(title, SettingsUI.hstack(views))
-    }
-
-    /// A note or message under the control of the row above.
-    func under(_ view: NSView) {
-        // Read before adding: NSGridView un-hides a view placed in a
-        // visible row (it drives row hiding through its views' isHidden).
-        let hidden = view.isHidden
-        let row = grid.addRow(with: [NSGridCell.emptyContentView, view])
-        row.topPadding = -2
-        row.isHidden = hidden
-    }
-
-    func gap(_ height: CGFloat = 10) {
-        let row = grid.addRow(with: [NSGridCell.emptyContentView, NSGridCell.emptyContentView])
-        row.height = height
+    func setContent(_ content: NSView) {
+        view.subviews.forEach { $0.removeFromSuperview() }
+        content.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: view.topAnchor),
+            content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
     }
 }
 
-// MARK: - Window
+/// The tabs as toolbar icons, the way macOS settings windows have them.
+@MainActor
+private final class SettingsTabs: NSTabViewController {
+    var onSelect: () -> Void = {}
+
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        onSelect()
+    }
+}
 
 @MainActor
-final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSMenuDelegate {
+final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSTokenFieldDelegate {
     enum Tab: String, CaseIterable {
-        case general, transcription, cloud, calendar, permissions
+        case general, transcription, speakers, calendar, cloud, permissions
 
         var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+        var symbol: String {
+            switch self {
+            case .general: return "gearshape"
+            case .transcription: return "waveform"
+            case .speakers: return "person.2"
+            case .calendar: return "calendar"
+            case .cloud: return "cloud"
+            case .permissions: return "lock.shield"
+            }
+        }
     }
 
     /// One size for every tab: a tab that needs more height scrolls.
-    static let contentSize = NSSize(width: 700, height: 600)
+    static let contentSize = NSSize(width: 700, height: 580)
+    private static let messageWidth = SettingsUI.groupWidth - 28
 
     private let onRunSetup: () -> Void
+    private let onOpenVoices: () -> Void
+    private let voicesSummary: () -> String?
     private let onClose: () -> Void
-    private let tabView = NSTabView()
+    private let tabs = SettingsTabs()
+    private var pages: [Tab: TabPage] = [:]
+    private var tabView: NSTabView { tabs.tabView }
     private var refreshTimer: Timer?
 
     // General
-    private let folderPathLabel = NSTextField(labelWithString: "")
-    private let folderRevealButton = NSButton(title: "Reveal in Finder", target: nil, action: nil)
-    private let folderOffButton = NSButton(title: "Turn Off", target: nil, action: nil)
-    private let folderMessage = SettingsUI.messageLabel()
-    private let keepDaysField = SettingsUI.numberField()
-    private let keepDaysMessage = SettingsUI.messageLabel()
-    private let autoStopField = SettingsUI.numberField()
-    private let autoStopMessage = SettingsUI.messageLabel()
-    private let launchAtLoginCheckbox = NSButton(checkboxWithTitle: "Open at login", target: nil, action: nil)
+    private let folderMenu = NSPopUpButton(frame: .zero, pullsDown: true)
+    private let folderPathLabel = SettingsUI.note("", width: messageWidth)
+    private let folderMessage = SettingsUI.messageLabel(width: messageWidth)
+    private let keepDaysPopup = NSPopUpButton()
+    private let keepDaysMessage = SettingsUI.messageLabel(width: messageWidth)
+    private let autoStopPopup = NSPopUpButton()
+    private let autoStopMessage = SettingsUI.messageLabel(width: messageWidth)
+    private let launchAtLoginCheckbox = SettingsUI.toggle("Open at login")
     private let launchAtLoginStatus = SettingsUI.note("")
-    private let launchAtLoginMessage = SettingsUI.messageLabel()
+    private let launchAtLoginMessage = SettingsUI.messageLabel(width: messageWidth)
+    private let detailsCheckbox = SettingsUI.toggle("Add meeting details")
+    private let jsonCheckbox = SettingsUI.toggle("Also save a JSON file")
 
     // Transcription
     private let modelPopup = NSPopUpButton()
     private let enginePopup = NSPopUpButton()
-    private let languagesField = SettingsUI.textField(width: 140)
-    private let languagesMessage = SettingsUI.messageLabel()
+    private let languagePopup = NSPopUpButton()
+    private let languageMessage = SettingsUI.messageLabel(width: messageWidth)
+    private let languagesField = NSTokenField()
+    private let languagesMessage = SettingsUI.messageLabel(width: messageWidth)
     private let marginField = SettingsUI.numberField()
-    private let marginMessage = SettingsUI.messageLabel()
-    private let diarizeCheckbox = NSButton(checkboxWithTitle: "Tell different speakers apart", target: nil, action: nil)
-    private let voicesCheckbox = NSButton(checkboxWithTitle: "Recognise voices from earlier recordings", target: nil, action: nil)
-    private let callWindowCheckbox = NSButton(checkboxWithTitle: "Read the call window for names", target: nil, action: nil)
-    private let detailsCheckbox = NSButton(checkboxWithTitle: "Full meeting details: attendees, location and invite notes", target: nil, action: nil)
-    private let jsonCheckbox = NSButton(checkboxWithTitle: "Also write a JSON file beside each transcript", target: nil, action: nil)
-    private let echoCheckbox = NSButton(checkboxWithTitle: "Remove the other side's voice from my track (calls on speakers)", target: nil, action: nil)
+    private let marginMessage = SettingsUI.messageLabel(width: messageWidth)
+    private let advancedDisclosure = NSButton()
+    private var advancedViews: [NSView] = []
+    private let echoCheckbox = SettingsUI.toggle("Remove echo")
     private let voiceMemoPopup = NSPopUpButton()
     private let excludedTable = NSTableView()
     private var excludedIDs: [String] = []
-    private let addRunningAppPopup = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let removeExcludedButton = NSButton(title: "Remove", target: nil, action: nil)
-    private let excludedMessage = SettingsUI.messageLabel()
+    private let removeExcludedButton = NSButton()
+    private let excludedMessage = SettingsUI.messageLabel(width: messageWidth)
+
+    // Speakers
+    private let diarizeCheckbox = SettingsUI.toggle("Tell speakers apart")
+    private let voicesCheckbox = SettingsUI.toggle("Recognise voices from earlier recordings")
+    private let callWindowCheckbox = SettingsUI.toggle("Read names from the call window")
+    private let inviteesCheckbox = SettingsUI.toggle("Suggest calendar guests")
+    private let voicesSummaryLabel = SettingsUI.note("")
 
     // Cloud
-    private let cloudCheckbox = NSButton(checkboxWithTitle: "Enable cloud transcription", target: nil, action: nil)
+    private let cloudCheckbox = SettingsUI.toggle("Cloud transcription")
     private let keyField = NSSecureTextField()
     private let keyStatusLabel = SettingsUI.note("")
-    private let keyMessage = SettingsUI.messageLabel()
+    private let keyMessage = SettingsUI.messageLabel(width: messageWidth)
     private let testKeyButton = NSButton(title: "Test Key", target: nil, action: nil)
 
     // Calendar
@@ -352,10 +372,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let calendarList = SettingsUI.vstack([], spacing: 4)
     private var calendarListRefs: [CalendarRef] = []
     private var calendarListViews: [NSView] = []
-    private let inviteesCheckbox = NSButton(checkboxWithTitle: "Suggest names from macOS Calendar", target: nil, action: nil)
     private let calendarStatusLabel = NSTextField(labelWithString: "")
     private let calendarGrantButton = NSButton(title: "Grant Calendar Access…", target: nil, action: nil)
-    private let calendarMessage = SettingsUI.messageLabel()
+    private let calendarMessage = SettingsUI.messageLabel(width: messageWidth)
     private var eventKitViews: [NSView] = []
 
     // Permissions
@@ -370,15 +389,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private var fdaRow: PermissionRow?
     private var screenRecordingRequested = false
 
-    init(onRunSetup: @escaping () -> Void, onClose: @escaping () -> Void) {
+    /// `voicesSummary` is the line beside Open Voices… (nil: nothing stored).
+    init(onRunSetup: @escaping () -> Void, onOpenVoices: @escaping () -> Void = {},
+         voicesSummary: @escaping () -> String? = { nil }, onClose: @escaping () -> Void) {
         self.onRunSetup = onRunSetup
+        self.onOpenVoices = onOpenVoices
+        self.voicesSummary = voicesSummary
         self.onClose = onClose
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: Self.contentSize.width, height: Self.contentSize.height),
+            contentRect: NSRect(origin: .zero, size: Self.contentSize),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered, defer: false
         )
-        window.title = "\(SettingsUI.appName) Settings"
         super.init(window: window)
         window.delegate = self
         buildUI()
@@ -394,14 +416,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
-        // No field pre-focused: a focus ring on "Keep recordings" reads as
-        // "this needs your attention".
+        // No field pre-focused: a focus ring reads as "this needs your
+        // attention".
         window?.makeFirstResponder(nil)
     }
 
     func select(_ tab: Tab) {
-        tabView.selectTabViewItem(withIdentifier: tab.rawValue)
-        refreshStatuses()
+        if let index = Tab.allCases.firstIndex(of: tab) { tabs.selectedTabViewItemIndex = index }
+        tabChanged()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -411,106 +433,130 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     }
 
     private func buildUI() {
-        guard let content = window?.contentView else { return }
-        tabView.translatesAutoresizingMaskIntoConstraints = false
-        tabView.delegate = self
+        tabs.tabStyle = .toolbar
         for tab in Tab.allCases {
-            let item = NSTabViewItem(identifier: tab.rawValue)
-            item.label = tab.title
+            let content: NSView
             switch tab {
-            case .general: item.view = SettingsUI.page(buildGeneral())
-            case .transcription: item.view = SettingsUI.page(buildTranscription())
-            case .cloud: item.view = SettingsUI.page(buildCloud())
-            case .calendar: item.view = SettingsUI.page(buildCalendar())
-            case .permissions: item.view = SettingsUI.page(buildPermissions())
+            case .general: content = buildGeneral()
+            case .transcription: content = buildTranscription()
+            case .speakers: content = buildSpeakers()
+            case .calendar: content = buildCalendar()
+            case .cloud: content = buildCloud()
+            case .permissions: content = buildPermissions()
             }
-            tabView.addTabViewItem(item)
+            let page = TabPage(SettingsUI.page(content))
+            pages[tab] = page
+            let item = NSTabViewItem(viewController: page)
+            item.identifier = tab.rawValue
+            item.label = tab.title
+            item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil)
+            tabs.addTabViewItem(item)
         }
-        content.addSubview(tabView)
-        NSLayoutConstraint.activate([
-            tabView.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
-            tabView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-            tabView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            tabView.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
-            content.widthAnchor.constraint(equalToConstant: Self.contentSize.width),
-            content.heightAnchor.constraint(equalToConstant: Self.contentSize.height),
-        ])
+        tabs.onSelect = { [weak self] in self?.tabChanged() }
+        window?.contentViewController = tabs
+        window?.toolbarStyle = .preference
+        window?.setContentSize(Self.contentSize)
+        tabChanged()
+    }
+
+    /// The window is named after its tab, and a tab switch refreshes the
+    /// permission rows at once instead of on the next timer tick.
+    private func tabChanged() {
+        let raw = tabView.selectedTabViewItem?.identifier as? String
+        window?.title = raw.flatMap(Tab.init(rawValue:))?.title ?? "\(SettingsUI.appName) Settings"
+        refreshStatuses()
     }
 
     private func reloadAll() {
         reloadGeneral()
         reloadTranscription()
+        reloadSpeakers()
         reloadCloud()
         reloadCalendar()
         refreshStatuses()
     }
 
+    private func wire(_ control: NSControl, _ action: Selector, width: CGFloat? = nil) {
+        control.target = self
+        control.action = action
+        if let width { control.widthAnchor.constraint(equalToConstant: width).isActive = true }
+    }
+
+    private func groups(_ views: [NSView]) -> NSView { SettingsUI.vstack(views, spacing: 18) }
+
     // MARK: General
 
     private func buildGeneral() -> NSView {
-        let form = FormGrid()
-
+        folderMenu.widthAnchor.constraint(equalToConstant: 220).isActive = true
+        folderMenu.addItem(withTitle: "")
+        for (title, action) in [("Choose Folder…", #selector(chooseFolder)), ("Show in Finder", #selector(revealFolder)),
+                                ("Stop Saving to a Folder", #selector(turnFolderOff))] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            folderMenu.menu?.addItem(item)
+        }
+        folderMenu.menu?.autoenablesItems = false
+        folderMenu.setAccessibilityLabel("Transcripts folder")
         folderPathLabel.lineBreakMode = .byTruncatingMiddle
+        folderPathLabel.maximumNumberOfLines = 1
         folderPathLabel.isSelectable = true
-        folderPathLabel.widthAnchor.constraint(lessThanOrEqualToConstant: SettingsUI.controlColumnWidth).isActive = true
-        form.row("Transcripts folder:", folderPathLabel)
-        let choose = NSButton(title: "Choose…", target: self, action: #selector(chooseFolder))
-        folderRevealButton.target = self
-        folderRevealButton.action = #selector(revealFolder)
-        folderOffButton.target = self
-        folderOffButton.action = #selector(turnFolderOff)
-        form.row(nil, [choose, folderRevealButton, folderOffButton])
-        form.under(SettingsUI.note("Each transcript is saved there as a Markdown file. \(SettingsUI.appName) adds and updates files there but never deletes any. Without a folder, transcripts stay inside the app."))
-        form.under(folderMessage)
-        detailsCheckbox.target = self
-        detailsCheckbox.action = #selector(detailsToggled)
-        form.row("In the file:", detailsCheckbox)
-        form.under(SettingsUI.note("Transcripts always include the title, time and calendar link. Turn this on to add the guests, location and invite notes. Applies to new transcripts."))
-        jsonCheckbox.target = self
-        jsonCheckbox.action = #selector(jsonToggled)
-        form.row(nil, jsonCheckbox)
-        form.under(SettingsUI.note("A JSON file with each line's speaker and times, for your own scripts. Turning it on also writes one for every transcript Notarie still has."))
-        form.gap()
-
-        keepDaysField.target = self
-        keepDaysField.action = #selector(keepDaysChanged)
-        form.row("Keep audio:", [keepDaysField, NSTextField(labelWithString: "days (0 = forever)")])
-        form.under(SettingsUI.note("After that the audio is deleted. Transcripts in your folder are never deleted."))
-        form.under(keepDaysMessage)
-
-        autoStopField.target = self
-        autoStopField.action = #selector(autoStopChanged)
-        form.row("Auto-stop after:", [autoStopField, NSTextField(labelWithString: "minutes of silence (0 = never)")])
-        form.under(autoStopMessage)
-        form.gap()
-
-        launchAtLoginCheckbox.target = self
-        launchAtLoginCheckbox.action = #selector(launchAtLoginToggled)
-        form.row("Startup:", [launchAtLoginCheckbox, launchAtLoginStatus])
-        form.under(launchAtLoginMessage)
-        form.gap()
-
+        wire(detailsCheckbox, #selector(detailsToggled))
+        wire(jsonCheckbox, #selector(jsonToggled))
+        wire(keepDaysPopup, #selector(keepDaysChanged), width: 220)
+        wire(autoStopPopup, #selector(autoStopChanged), width: 220)
+        wire(launchAtLoginCheckbox, #selector(launchAtLoginToggled))
         let rerun = NSButton(title: "Run Setup Again…", target: self, action: #selector(runSetupAgain))
-        form.row("Setup:", rerun)
-        return form.grid
+        return groups([
+            SettingsUI.group("Transcripts", [
+                SettingsUI.row("Folder", note: "Each transcript is saved here as a Markdown file. \(SettingsUI.appName) adds and updates files there and never deletes any. Without a folder, transcripts stay inside the app.",
+                               control: folderMenu, below: [folderPathLabel, folderMessage]),
+                SettingsUI.row("Add meeting details", note: "Guests, location and invite notes. The title, time and calendar link are always in the file. Applies to new transcripts.",
+                               control: detailsCheckbox),
+                SettingsUI.row("Also save a JSON file", note: "Beside each transcript, with each line's speaker and times, for your own scripts. Turning it on also writes one for every transcript \(SettingsUI.appName) still has.",
+                               control: jsonCheckbox),
+            ]),
+            SettingsUI.group("Audio", [
+                SettingsUI.row("Keep audio for", note: "After that the audio is deleted. Transcripts in your folder are never deleted.",
+                               control: keepDaysPopup, below: [keepDaysMessage]),
+                SettingsUI.row("Stop recording after", note: "Ends a recording nobody has spoken in.",
+                               control: autoStopPopup, below: [autoStopMessage]),
+            ]),
+            SettingsUI.group("Startup", [
+                SettingsUI.row("Open at login", status: launchAtLoginStatus, control: launchAtLoginCheckbox, below: [launchAtLoginMessage]),
+                SettingsUI.row("Setup", note: "Asks for the folder and the permissions again.", control: rerun),
+            ]),
+        ])
     }
 
     private func reloadGeneral() {
         let folder = Config.transcriptsFolderURL()
-        folderPathLabel.stringValue = folder?.path ?? "(off)"
-        folderPathLabel.textColor = folder == nil ? .secondaryLabelColor : .labelColor
-        folderRevealButton.isEnabled = folder != nil
-        folderOffButton.isEnabled = folder != nil && SettingsStorage.isSet(.transcriptsFolderPath)
+        folderMenu.item(at: 0)?.title = folder?.lastPathComponent ?? "None"
+        folderMenu.toolTip = folder?.path
+        folderMenu.item(at: 2)?.isEnabled = folder != nil
+        folderMenu.item(at: 3)?.isEnabled = folder != nil && SettingsStorage.isSet(.transcriptsFolderPath)
+        folderPathLabel.stringValue = folder?.path ?? ""
+        folderPathLabel.isHidden = folder == nil
         SettingsUI.show(folderMessage, info: SettingsUI.overrideNote(for: .transcriptsFolderPath)
             ?? folder.flatMap { MarkdownFolderSink.isHiddenFromBackgroundJobs($0) ? MarkdownFolderSink.hiddenFromBackgroundJobsNote : nil })
 
         detailsCheckbox.state = Config.markdownFullMeetingDetails() ? .on : .off
         jsonCheckbox.state = Config.writeTranscriptJSON() ? .on : .off
-        keepDaysField.stringValue = String(Config.recordingsKeepDays())
+        fill(keepDaysPopup, NumberChoices.values([7, 30, 90, 365, 0], current: Config.recordingsKeepDays()),
+             current: Config.recordingsKeepDays(), title: NumberChoices.keepAudioTitle)
         SettingsUI.show(keepDaysMessage, info: SettingsUI.overrideNote(for: .recordingsKeepDays))
-        autoStopField.stringValue = String(Config.autoStopSilenceMinutes())
+        fill(autoStopPopup, NumberChoices.values([5, 10, 30, 0], current: Config.autoStopSilenceMinutes()),
+             current: Config.autoStopSilenceMinutes(), title: NumberChoices.autoStopTitle)
         SettingsUI.show(autoStopMessage, info: SettingsUI.overrideNote(for: .autoStopSilenceMinutes))
         reloadLaunchAtLogin()
+    }
+
+    private func fill(_ popup: NSPopUpButton, _ values: [Int], current: Int, title: (Int) -> String) {
+        popup.removeAllItems()
+        for value in values {
+            popup.addItem(withTitle: title(value))
+            popup.lastItem?.representedObject = value
+        }
+        if let index = values.firstIndex(of: current) { popup.selectItem(at: index) }
     }
 
     /// SMAppService is the source of truth — the user can also flip it in
@@ -518,15 +564,16 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private func reloadLaunchAtLogin() {
         let status = SMAppService.mainApp.status
         launchAtLoginCheckbox.state = (status == .enabled || status == .requiresApproval) ? .on : .off
+        // The switch says on or off; the line under the name is for the rest.
         switch status {
-        case .enabled: launchAtLoginStatus.stringValue = "On"
-        case .notRegistered: launchAtLoginStatus.stringValue = "Off"
+        case .enabled, .notRegistered: launchAtLoginStatus.stringValue = ""
         case .requiresApproval: launchAtLoginStatus.stringValue = "Waiting for approval in System Settings › Login Items"
         // What macOS reports for a copy it hasn't registered as an app yet
         // (e.g. run straight from a build folder); registering may fix it.
         case .notFound: launchAtLoginStatus.stringValue = "Off (macOS doesn't know this copy of the app yet)"
         @unknown default: launchAtLoginStatus.stringValue = "Unknown"
         }
+        launchAtLoginStatus.isHidden = launchAtLoginStatus.stringValue.isEmpty
     }
 
     @objc private func chooseFolder() {
@@ -567,29 +614,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     }
 
     @objc private func keepDaysChanged() {
-        commitCount(keepDaysField, key: .recordingsKeepDays, message: keepDaysMessage, unit: "days")
+        commitCount(keepDaysPopup, key: .recordingsKeepDays, message: keepDaysMessage)
     }
 
     @objc private func autoStopChanged() {
-        commitCount(autoStopField, key: .autoStopSilenceMinutes, message: autoStopMessage, unit: "minutes")
+        commitCount(autoStopPopup, key: .autoStopSilenceMinutes, message: autoStopMessage)
     }
 
-    /// Whole numbers ≥ 0. The store layer would clamp a negative to 0, but
-    /// silently turning "-5" into "keep forever" is worse than saying no.
-    private func commitCount(_ field: NSTextField, key: SettingKey, message: NSTextField, unit: String) {
-        let raw = field.stringValue.trimmingCharacters(in: .whitespaces)
-        guard let n = Int(raw), n >= 0 else {
-            SettingsUI.show(message, error: "Enter a whole number of \(unit), 0 or more.")
-            return
-        }
-        // The field also fires when it merely loses focus; an unchanged
-        // value must not turn a default into a stored setting.
-        guard String(n) != Config.displayValue(for: key) else {
-            reloadGeneral()
-            return
-        }
+    private func commitCount(_ popup: NSPopUpButton, key: SettingKey, message: NSTextField) {
+        guard let value = popup.selectedItem?.representedObject as? Int else { return }
+        // Choosing what is already in force must not turn a default into a
+        // stored setting.
+        guard String(value) != Config.displayValue(for: key) else { return }
         do {
-            try Settings.shared.setValue(fromString: String(n), for: key)
+            try Settings.shared.setValue(fromString: String(value), for: key)
             reloadGeneral()
         } catch {
             SettingsUI.show(message, error: String(describing: error))
@@ -617,102 +655,127 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     // MARK: Transcription
 
     private func buildTranscription() -> NSView {
-        let form = FormGrid()
-
-        modelPopup.target = self
-        modelPopup.action = #selector(modelChanged)
-        form.row("Default model:", modelPopup)
-        form.under(SettingsUI.note("New recordings are transcribed with this model. OpenAI is listed once you turn on cloud transcription and add a key (Cloud tab)."))
-
-        enginePopup.target = self
-        enginePopup.action = #selector(engineChanged)
-        form.row("Call audio:", enginePopup)
-        form.under(SettingsUI.note("Choose the permission Notarie uses to record the other side of a call. Takes effect on the next recording."))
-        form.gap(6)
-
-        languagesField.target = self
-        languagesField.action = #selector(languagesChanged)
-        languagesField.placeholderString = BuildFlavor.languagesPlaceholder
-        form.row("Languages to detect:", languagesField)
-        form.under(SettingsUI.note("The languages you speak in meetings, your main one first. To use one language for a recording, choose it under Language in the menu."))
-        form.under(languagesMessage)
-
-        marginField.target = self
-        marginField.action = #selector(marginChanged)
-        form.row("Language margin:", [marginField, NSTextField(labelWithString: "(0 disables)")])
-        form.under(SettingsUI.note("How much more likely another language has to be before Notarie uses it instead of your main one."))
-        form.under(marginMessage)
-        form.gap(6)
-
-        diarizeCheckbox.target = self
-        diarizeCheckbox.action = #selector(diarizeToggled)
-        form.row("Speakers:", diarizeCheckbox)
-        callWindowCheckbox.target = self
-        callWindowCheckbox.action = #selector(callWindowToggled)
-        voicesCheckbox.target = self
-        voicesCheckbox.action = #selector(voicesToggled)
-        form.row(nil, voicesCheckbox)
-        form.under(SettingsUI.note("Compares voices across recordings and asks you when the same person seems to be speaking again (menu › Voices…)."))
-        form.row(nil, callWindowCheckbox)
-        form.under(SettingsUI.note("Reads the Zoom, Teams or Meet window every 2 seconds while recording: the names on the tiles, who is highlighted as speaking, and live captions. Needs Screen Recording. Notarie keeps only the text, on this Mac."))
-        echoCheckbox.target = self
-        echoCheckbox.action = #selector(echoToggled)
-        form.row("Echo:", echoCheckbox)
-
-        voiceMemoPopup.addItems(withTitles: ["Transcribe with the default model", "Use the iPhone's own transcript"])
-        voiceMemoPopup.target = self
-        voiceMemoPopup.action = #selector(voiceMemoChanged)
-        form.row("Voice Memos:", voiceMemoPopup)
-        form.under(SettingsUI.note("The iPhone transcript is instant but often mangles names."))
-        form.gap(6)
+        wire(modelPopup, #selector(modelChanged), width: 320)
+        wire(languagePopup, #selector(languageChanged), width: 220)
+        wire(languagesField, #selector(languagesChanged), width: 260)
+        languagesField.delegate = self
+        languagesField.cell?.sendsActionOnEndEditing = true
+        languagesField.placeholderString = "English, Swedish"
+        languagesField.setAccessibilityLabel("Your languages")
+        voiceMemoPopup.addItems(withTitles: ["Transcribe on this Mac", "Use the iPhone's own transcript"])
+        wire(voiceMemoPopup, #selector(voiceMemoChanged), width: 260)
+        wire(enginePopup, #selector(engineChanged), width: 220)
+        wire(echoCheckbox, #selector(echoToggled))
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("bundleID"))
-        column.title = "App Identifier (Advanced)"
         column.isEditable = true
-        column.width = SettingsUI.controlColumnWidth - 20
+        column.width = 236
         excludedTable.addTableColumn(column)
         excludedTable.headerView = nil
         excludedTable.dataSource = self
-        excludedTable.usesAlternatingRowBackgroundColors = true
         excludedTable.rowHeight = 18
+        excludedTable.setAccessibilityLabel("Apps left out")
         let scroll = NSScrollView()
         scroll.documentView = excludedTable
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.widthAnchor.constraint(equalToConstant: SettingsUI.controlColumnWidth).isActive = true
-        scroll.heightAnchor.constraint(equalToConstant: 76).isActive = true
-        form.row("Excluded apps:", scroll)
+        scroll.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: 60).isActive = true
+        let add = NSButton(image: NSImage(systemSymbolName: "plus", accessibilityDescription: "Add an app")!,
+                           target: self, action: #selector(showAddAppMenu(_:)))
+        removeExcludedButton.image = NSImage(systemSymbolName: "minus", accessibilityDescription: "Remove the selected app")
+        removeExcludedButton.imagePosition = .imageOnly
+        wire(removeExcludedButton, #selector(removeExcluded))
+        for button in [add, removeExcludedButton] {
+            button.bezelStyle = .smallSquare
+            button.widthAnchor.constraint(equalToConstant: 26).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        }
+        let excluded = SettingsUI.vstack([scroll, SettingsUI.hstack([add, removeExcludedButton], spacing: 0)], spacing: 4)
 
-        addRunningAppPopup.addItem(withTitle: "Add Running App…")
-        addRunningAppPopup.menu?.delegate = self
-        addRunningAppPopup.target = self
-        addRunningAppPopup.action = #selector(addRunningApp(_:))
-        let addManual = NSButton(title: "Add…", target: self, action: #selector(addExcludedManually))
-        removeExcludedButton.target = self
-        removeExcludedButton.action = #selector(removeExcluded)
-        form.row(nil, [addRunningAppPopup, addManual, removeExcludedButton])
-        form.under(SettingsUI.note("Sound from these apps is left out of the call audio, for example a tool that plays your own microphone back. Applies from the next recording. Double-click a row to edit it."))
-        form.under(excludedMessage)
-        return form.grid
+        advancedDisclosure.bezelStyle = .disclosure
+        advancedDisclosure.setButtonType(.pushOnPushOff)
+        advancedDisclosure.title = ""
+        advancedDisclosure.setAccessibilityLabel("Show the advanced settings")
+        wire(advancedDisclosure, #selector(advancedToggled))
+        wire(marginField, #selector(marginChanged))
+        marginField.setAccessibilityLabel("Language margin")
+        let marginLine = SettingsUI.hstack([NSTextField(labelWithString: "Language margin:"), marginField,
+                                            NSTextField(labelWithString: "(0 turns it off)")])
+        let marginNote = SettingsUI.note("How much more likely another language has to be before \(SettingsUI.appName) uses it instead of your main one. The default is 0.2.",
+                                         width: Self.messageWidth)
+        advancedViews = [marginLine, marginNote]
+        advancedViews.forEach { $0.isHidden = true }
+
+        return groups([
+            SettingsUI.group("Speech to text", [
+                SettingsUI.row("Model", note: "Used for new recordings. OpenAI is listed once it is turned on under Cloud.", control: modelPopup),
+                SettingsUI.row("Language", note: "Detect works out which of your languages is spoken, also when it changes during a meeting. Choose one to use it for every recording.",
+                               control: languagePopup, below: [languageMessage]),
+                SettingsUI.row("Your languages", note: "The ones spoken in your meetings, main one first. Type a name or a code, such as Swedish or sv.",
+                               control: languagesField, below: [languagesMessage]),
+                SettingsUI.row("Voice Memos", note: "The iPhone's own transcript is instant but often gets names wrong.", control: voiceMemoPopup),
+            ]),
+            SettingsUI.group("Call audio", [
+                SettingsUI.row("Record the call with", note: "The permission \(SettingsUI.appName) uses for the other side of a call. Try Screen Recording if the other side is silent. Applies from the next recording.",
+                               control: enginePopup),
+                SettingsUI.row("Remove echo", note: "On speakers, takes the other side's voice out of your track after the call.", control: echoCheckbox),
+                SettingsUI.row("Leave out these apps", note: "Their sound isn't recorded, for example a tool that plays your own microphone back. Applies from the next recording. Double-click a row to edit it.",
+                               control: excluded, below: [excludedMessage]),
+            ]),
+            SettingsUI.group(nil, [
+                SettingsUI.row("Advanced", note: "Leave these unless a language is often picked wrongly.",
+                               control: advancedDisclosure, below: advancedViews + [marginMessage]),
+            ]),
+        ])
     }
 
     private func reloadTranscription() {
         reloadModelPopup()
         reloadEnginePopup()
-        languagesField.stringValue = Config.sttCandidateLanguages().joined(separator: ", ")
+        reloadLanguagePopup()
+        languagesField.objectValue = Config.sttCandidateLanguages()
         SettingsUI.show(languagesMessage, info: SettingsUI.overrideNote(for: .sttLanguages))
         marginField.stringValue = String(format: "%g", Config.sttLanguageMargin())
         SettingsUI.show(marginMessage, info: SettingsUI.overrideNote(for: .sttLanguageMargin))
-        diarizeCheckbox.state = Config.diarizationEnabled() ? .on : .off
-        voicesCheckbox.state = Config.recognizeVoices() ? .on : .off
-        callWindowCheckbox.state = Config.readCallWindow() ? .on : .off
         echoCheckbox.state = Config.echoCancellationEnabled() ? .on : .off
         voiceMemoPopup.selectItem(at: Config.voiceMemoUsesAppleTranscript() ? 1 : 0)
         excludedIDs = Config.systemAudioExcludedBundleIDs()
         excludedTable.reloadData()
         removeExcludedButton.isEnabled = !excludedIDs.isEmpty
         SettingsUI.show(excludedMessage, info: SettingsUI.overrideNote(for: .systemAudioExcludedBundleIDs))
+    }
+
+    @objc private func advancedToggled() {
+        let open = advancedDisclosure.state == .on
+        advancedViews.forEach { $0.isHidden = !open }
+    }
+
+    /// Detect, then the user's languages; a language chosen earlier that is
+    /// no longer among them stays listed while it is the one in force.
+    private func reloadLanguagePopup() {
+        let current = Config.sttLanguageRaw()
+        var codes = Config.sttCandidateLanguages()
+        if current != "auto", !codes.contains(current) { codes.append(current) }
+        languagePopup.removeAllItems()
+        languagePopup.addItem(withTitle: "Detect")
+        languagePopup.lastItem?.representedObject = "auto"
+        languagePopup.menu?.addItem(.separator())
+        for code in codes {
+            languagePopup.addItem(withTitle: LanguageNames.name(for: code))
+            languagePopup.lastItem?.representedObject = code
+        }
+        if let index = languagePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == current }) {
+            languagePopup.selectItem(at: index)
+        }
+        SettingsUI.show(languageMessage, info: SettingsUI.overrideNote(for: .sttLanguage))
+    }
+
+    @objc private func languageChanged() {
+        guard let code = languagePopup.selectedItem?.representedObject as? String, code != Config.sttLanguageRaw() else { return }
+        Settings.shared.set(Setting.sttLanguage, code)
+        reloadLanguagePopup()
     }
 
     private func reloadEnginePopup() {
@@ -740,8 +803,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     /// the window. Re-reads the effective engine, so an environment
     /// override that wins over the popup is still reflected truthfully.
     private func rebuildPermissions() {
-        guard let index = tabView.tabViewItems.firstIndex(where: { ($0.identifier as? String) == Tab.permissions.rawValue }) else { return }
-        tabView.tabViewItem(at: index).view = SettingsUI.page(buildPermissions())
+        pages[.permissions]?.setContent(SettingsUI.page(buildPermissions()))
         refreshStatuses()
     }
 
@@ -767,18 +829,39 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         Settings.shared.set(Setting.defaultModel, model)
     }
 
+    // The language tokens hold codes and show names.
+
+    func tokenField(_ tokenField: NSTokenField, displayStringForRepresentedObject representedObject: Any) -> String? {
+        (representedObject as? String).map { LanguageNames.name(for: $0) }
+    }
+
+    func tokenField(_ tokenField: NSTokenField, editingStringForRepresentedObject representedObject: Any) -> String? {
+        (representedObject as? String).map { LanguageNames.name(for: $0) }
+    }
+
+    /// What was typed stays as it is when it is no language, so the message
+    /// can quote it.
+    func tokenField(_ tokenField: NSTokenField, representedObjectForEditing editingString: String) -> Any? {
+        LanguageNames.code(for: editingString) ?? editingString.trimmingCharacters(in: .whitespaces)
+    }
+
     @objc private func languagesChanged() {
-        let codes = languagesField.stringValue.split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
-            .filter { !$0.isEmpty }
-        guard !codes.isEmpty else {
-            SettingsUI.show(languagesMessage, error: "Enter at least one language code, such as en or sv.")
+        let typed = (languagesField.objectValue as? [Any] ?? []).compactMap { $0 as? String }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !typed.isEmpty else {
+            SettingsUI.show(languagesMessage, error: "Enter at least one language, such as English or sv.")
             return
         }
-        if let bad = codes.first(where: { !(2...3).contains($0.count) || !$0.allSatisfy({ $0.isASCII && $0.isLetter }) }) {
-            SettingsUI.show(languagesMessage, error: "\"\(bad)\" isn't a language code. Use two or three letters, such as en or sv.")
-            return
+        var codes: [String] = []
+        for entry in typed {
+            guard let code = LanguageNames.code(for: entry) else {
+                SettingsUI.show(languagesMessage, error: "“\(entry)” isn't a language \(SettingsUI.appName) knows. Type its name or its two-letter code, such as Swedish or sv.")
+                return
+            }
+            if !codes.contains(code) { codes.append(code) }
         }
+        // The field also fires when it merely loses focus; an unchanged
+        // value must not turn a default into a stored setting.
         guard codes != Config.sttCandidateLanguages() else {
             reloadTranscription()
             return
@@ -867,10 +950,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         reloadTranscription()
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menu == addRunningAppPopup.menu else { return }
-        // Item 0 is the pull-down's title.
-        while menu.items.count > 1 { menu.removeItem(at: 1) }
+    /// The running apps that aren't left out yet, then a row to type an
+    /// identifier into.
+    @objc private func showAddAppMenu(_ sender: NSButton) {
+        let menu = NSMenu()
         let own = Bundle.main.bundleIdentifier
         var seen = Set(excludedIDs)
         let apps = NSWorkspace.shared.runningApplications
@@ -881,24 +964,17 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             }
             .sorted { $0.0.localizedCaseInsensitiveCompare($1.0) == .orderedAscending }
         for (name, id) in apps where seen.insert(id).inserted {
-            let item = NSMenuItem(title: "\(name) — \(id)", action: nil, keyEquivalent: "")
-            item.representedObject = id
-            menu.addItem(item)
+            menu.addItem(ClosureMenuItem(title: name) { [weak self] in
+                self?.excludedIDs.append(id)
+                self?.saveExcluded()
+            })
         }
-        if menu.items.count == 1 {
-            let none = NSMenuItem(title: "No other running apps", action: nil, keyEquivalent: "")
-            none.isEnabled = false
-            menu.addItem(none)
-        }
+        if !menu.items.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(ClosureMenuItem(title: "Other App…") { [weak self] in self?.addExcludedManually() })
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
     }
 
-    @objc private func addRunningApp(_ sender: NSPopUpButton) {
-        guard let id = sender.selectedItem?.representedObject as? String else { return }
-        excludedIDs.append(id)
-        saveExcluded()
-    }
-
-    @objc private func addExcludedManually() {
+    private func addExcludedManually() {
         excludedIDs.append("com.example.app")
         excludedTable.reloadData()
         let row = excludedIDs.count - 1
@@ -931,28 +1007,61 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         saveExcluded()
     }
 
+    // MARK: Speakers
+
+    private func buildSpeakers() -> NSView {
+        wire(diarizeCheckbox, #selector(diarizeToggled))
+        wire(callWindowCheckbox, #selector(callWindowToggled))
+        wire(inviteesCheckbox, #selector(inviteesToggled))
+        wire(voicesCheckbox, #selector(voicesToggled))
+        let open = NSButton(title: "Open Voices…", target: self, action: #selector(openVoices))
+        return groups([
+            SettingsUI.group("Who said what", [
+                SettingsUI.row("Tell speakers apart", note: "Gives each voice on a call a letter, such as Them (A) and Them (B).", control: diarizeCheckbox),
+            ]),
+            SettingsUI.group("Names", [
+                SettingsUI.row("Read names from the call window", note: "Reads the Zoom, Teams or Meet window every 2 seconds while recording: the names on the tiles, who is highlighted as speaking, and live captions. Needs Screen Recording. \(SettingsUI.appName) keeps only the text, on this Mac.",
+                               control: callWindowCheckbox),
+                SettingsUI.row("Suggest calendar guests", note: "Offers the guests of macOS Calendar events during a recording as names to pick. Nothing is stored or sent.",
+                               control: inviteesCheckbox),
+            ]),
+            SettingsUI.group("Voices", [
+                SettingsUI.row("Recognise voices from earlier recordings", note: "Compares voices across recordings and asks you when the same person seems to speak again. Nobody is named without your answer.",
+                               control: voicesCheckbox),
+                SettingsUI.row("People and answers", status: voicesSummaryLabel, control: open),
+            ]),
+        ])
+    }
+
+    private func reloadSpeakers() {
+        diarizeCheckbox.state = Config.diarizationEnabled() ? .on : .off
+        voicesCheckbox.state = Config.recognizeVoices() ? .on : .off
+        callWindowCheckbox.state = Config.readCallWindow() ? .on : .off
+        inviteesCheckbox.state = Config.suggestInvitees() ? .on : .off
+        voicesSummaryLabel.stringValue = voicesSummary() ?? "No voices stored"
+    }
+
+    @objc private func openVoices() { onOpenVoices() }
+
     // MARK: Cloud
 
     private func buildCloud() -> NSView {
-        let form = FormGrid()
-        cloudCheckbox.target = self
-        cloudCheckbox.action = #selector(cloudToggled)
-        form.row("Cloud:", cloudCheckbox)
-        form.under(SettingsUI.note("Adds an OpenAI transcription option. Audio is sent to OpenAI only when you choose it."))
-        form.gap()
-
+        wire(cloudCheckbox, #selector(cloudToggled))
         keyField.placeholderString = "sk-…"
         keyField.widthAnchor.constraint(equalToConstant: 260).isActive = true
-        form.row("OpenAI API key:", keyField)
+        keyField.setAccessibilityLabel("OpenAI API key")
         let save = NSButton(title: "Save", target: self, action: #selector(saveKey))
         let remove = NSButton(title: "Remove", target: self, action: #selector(removeKey))
         testKeyButton.target = self
         testKeyButton.action = #selector(testKeyClicked)
-        form.row(nil, [save, remove, testKeyButton])
-        form.under(keyStatusLabel)
-        form.under(keyMessage)
-        form.under(SettingsUI.note("The key is stored in your keychain, not in a file. Test Key sends one request to OpenAI to check it."))
-        return form.grid
+        return groups([
+            SettingsUI.group("OpenAI", [
+                SettingsUI.row("Cloud transcription", note: "Adds an OpenAI model to choose from. Audio is sent to OpenAI only when you choose that model.",
+                               control: cloudCheckbox),
+                SettingsUI.row("API key", status: keyStatusLabel, note: "The key is stored in your keychain, not in a file. Test Key sends one request to OpenAI to check it.",
+                               control: keyField, below: [SettingsUI.hstack([save, remove, testKeyButton]), keyMessage]),
+            ]),
+        ])
     }
 
     private func reloadCloud() {
@@ -1056,36 +1165,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     // MARK: Calendar
 
     private func buildCalendar() -> NSView {
-        let form = FormGrid()
-        calendarSourcePopup.target = self
-        calendarSourcePopup.action = #selector(calendarSourceChanged)
-        form.row("Meetings from:", calendarSourcePopup)
-        form.under(SettingsUI.note("A few minutes before a meeting with a Zoom, Meet or Teams link, \(SettingsUI.appName) offers to record it and names the transcript after the event."))
-        form.gap()
-
-        inviteesCheckbox.target = self
-        inviteesCheckbox.action = #selector(inviteesToggled)
-        form.row("Speakers:", inviteesCheckbox)
-        form.under(SettingsUI.note("The Speakers window suggests the guests of calendar events during the recording. Nothing is stored or sent."))
-        form.gap()
-
-        calendarGrantButton.target = self
-        calendarGrantButton.action = #selector(grantCalendarAccess)
-        let accessLabel = NSTextField(labelWithString: "Access:")
-        let accessRow = SettingsUI.hstack([calendarStatusLabel, calendarGrantButton])
-        form.grid.addRow(with: [accessLabel, accessRow])
-        let eventKitNote = SettingsUI.note("macOS Calendar uses the accounts set up in the Calendar app (iCloud, Google, Exchange, CalDAV). Add or remove them in Calendar › Settings › Accounts. Nothing leaves this Mac.")
-        form.under(eventKitNote)
+        wire(calendarSourcePopup, #selector(calendarSourceChanged), width: 200)
+        wire(calendarGrantButton, #selector(grantCalendarAccess), width: 190)
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
-        let page = FlippedListView()
+        let page = FlippedView()
         page.translatesAutoresizingMaskIntoConstraints = false
         calendarList.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(calendarList)
         scroll.documentView = page
+        scroll.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            scroll.widthAnchor.constraint(equalToConstant: SettingsUI.controlColumnWidth),
+            scroll.widthAnchor.constraint(equalToConstant: Self.messageWidth),
             scroll.heightAnchor.constraint(equalToConstant: 170),
             calendarList.topAnchor.constraint(equalTo: page.topAnchor, constant: 8),
             calendarList.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 8),
@@ -1095,15 +1187,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             page.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             page.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
         ])
-        let listLabel = NSTextField(labelWithString: "Calendars:")
-        form.grid.addRow(with: [listLabel, scroll]).rowAlignment = .none
-        form.grid.cell(for: listLabel)?.yPlacement = .top
-        let listNote = SettingsUI.note("Only the ticked calendars are read. A meeting in two of them counts once.")
-        form.under(listNote)
-        calendarListViews = [listLabel, scroll, listNote]
-        eventKitViews = [accessLabel, accessRow, eventKitNote]
-        form.under(calendarMessage)
-        return form.grid
+        let macCalendar = SettingsUI.group("macOS Calendar", [
+            SettingsUI.row("Access", status: calendarStatusLabel, note: "macOS Calendar uses the accounts set up in the Calendar app (iCloud, Google, Exchange, CalDAV). Add or remove them in Calendar › Settings › Accounts. Nothing leaves this Mac.",
+                           control: calendarGrantButton),
+            SettingsUI.row("Calendars", note: "Only the ticked calendars are read. A meeting in two of them counts once.", below: [scroll, calendarMessage]),
+        ])
+        calendarListViews = [scroll]
+        eventKitViews = [macCalendar]
+        return groups([
+            SettingsUI.group("Meetings", [
+                SettingsUI.row("Offer to record meetings from", note: "A few minutes before a meeting with a Zoom, Meet or Teams link, \(SettingsUI.appName) offers to record it and names the transcript after the event.",
+                               control: calendarSourcePopup),
+            ]),
+            macCalendar,
+        ])
     }
 
     private func reloadCalendar() {
@@ -1214,26 +1311,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         // Rebuilt on engine changes: drop the previous engine's row.
         screenRow = nil
         systemAudioRow = nil
-        let grid = NSGridView(numberOfColumns: 3, rows: 0)
-        grid.rowSpacing = 4
-        grid.columnSpacing = 12
-        grid.rowAlignment = .firstBaseline
-        grid.column(at: 0).width = 190
-        grid.column(at: 1).width = 220
+        var rows: [NSView] = []
 
         func add(_ name: String, why: String, button: String, action: Selector) -> PermissionRow {
-            if grid.numberOfRows > 0 {
-                grid.addRow(with: [NSGridCell.emptyContentView]).height = 10
-            }
-            let title = NSTextField(labelWithString: name)
-            title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-            let status = NSTextField(wrappingLabelWithString: "")
-            status.preferredMaxLayoutWidth = 220
+            let status = NSTextField(labelWithString: "")
             let button = NSButton(title: button, target: self, action: action)
-            grid.addRow(with: [title, status, button])
-            let note = SettingsUI.note(why, width: 560)
-            let row = grid.addRow(with: [note])
-            row.mergeCells(in: NSRange(location: 0, length: 3))
+            button.widthAnchor.constraint(equalToConstant: 180).isActive = true
+            rows.append(SettingsUI.row(name, status: status, note: why, control: button))
             return PermissionRow(status: status, button: button)
         }
 
@@ -1241,20 +1325,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
                      button: "Request Access…", action: #selector(microphoneButton))
         switch Permissions.systemAudioEngine {
         case .sck:
-            screenRow = add("Screen Recording", why: "Records the other people in your meeting, and lets Notarie read speaker names from the meeting window if that is on. Without it, their voices are missing. It is the top list under Screen & System Audio Recording.",
+            screenRow = add("Screen Recording", why: "Records the other people in your meeting, and lets \(SettingsUI.appName) read speaker names from the meeting window if that is on. Without it, their voices are missing. It is the top list under Screen & System Audio Recording.",
                             button: "Request Access…", action: #selector(screenRecordingButton))
         case .taps:
             systemAudioRow = add("System Audio Recording", why: "Records the other people in your meeting. Without it, their voices are missing. It is the lower list under Screen & System Audio Recording.",
                                  button: "Open System Settings…", action: #selector(systemAudioButton))
         }
-        calendarRow = add("Calendar", why: "Reads upcoming meetings so Notarie can offer to record them. Only used with macOS Calendar.",
+        calendarRow = add("Calendar", why: "Reads upcoming meetings so \(SettingsUI.appName) can offer to record them. Only used with macOS Calendar.",
                           button: "Grant Access…", action: #selector(grantCalendarAccess))
         fdaRow = add("Full Disk Access", why: "Only needed to import Voice Memos, which macOS keeps in a protected folder. macOS doesn't ask for this. Turn \(SettingsUI.appName) on in the list, then restart it.",
                      button: "Open System Settings…", action: #selector(fullDiskAccessButton))
-        let footer = SettingsUI.note("Statuses refresh every two seconds while this window is open.", width: 560)
-        grid.addRow(with: [NSGridCell.emptyContentView]).height = 8
-        grid.addRow(with: [footer]).mergeCells(in: NSRange(location: 0, length: 3))
-        return grid
+        return groups([
+            SettingsUI.group(nil, rows),
+            SettingsUI.note("Statuses refresh every two seconds while this window is open.", width: Self.messageWidth),
+        ])
     }
 
     /// Cheap reads only (TCC lookups, one directory listing), so a 2 s
@@ -1313,13 +1397,5 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     @objc private func fullDiskAccessButton() {
         Permissions.open(.fullDiskAccess)
-    }
-}
-
-// Tab switches refresh the permission rows at once instead of on the next
-// timer tick.
-extension SettingsWindowController: NSTabViewDelegate {
-    func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
-        refreshStatuses()
     }
 }

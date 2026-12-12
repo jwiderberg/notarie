@@ -18,8 +18,9 @@
 //   - Settings: the @MainActor facade for UI code (the menubar and the
 //     Settings window). Writes go through the same validation.
 //
-// Keys are namespaced `settings.<name>`, except `sttLanguage`, which is
-// written by the menubar's Language submenu under its own short key.
+// Keys are namespaced `settings.<name>`, except `sttLanguage`, which has
+// its own short key from when the menubar's Language submenu wrote it
+// (Settings › Transcription › Language does now).
 //
 // The stored form is typed (Int, Bool, Double, [String], String), but the
 // resolver consumes everything as the same string syntax the .env file

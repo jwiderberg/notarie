@@ -36,7 +36,7 @@ timer and bars while you share your screen; another click brings them back.
 When the recording stops, Notarie transcribes it. An hour-long meeting takes
 a few minutes. The first time takes longer because the speech models are
 downloaded first. The transcript is saved in your chosen folder. The recording
-appears under Recordings in the menu. Headphones and speakers both work.
+appears under Recent in the menu. Headphones and speakers both work.
 
 For a meeting in a room, start a recording the same way and leave the Mac on
 the table; the voices on the microphone are told apart as "Speaker (A)",
@@ -69,17 +69,18 @@ The letters are then replaced by names from four sources:
   each screenshot is discarded once it has been read. To read a different
   window, Option-click the red dot while recording and choose it under Call
   Window.
-- You. Recordings › the recording › Speakers… plays a clip of each voice next
-  to a name field. The suggestions are the invite's guests, the people the
-  call window showed and people you have named before. With "Suggest names
-  from macOS Calendar" on (Settings › Calendar), the guests of any event
+- You. Click a recording in the menu, or Show All Recordings…, to open the
+  Recordings window. It lists each voice of the chosen recording with a clip
+  to play and a name field. The suggestions are the invite's guests, the
+  people the call window showed and people you have named before. With
+  "Suggest calendar guests" on (Settings › Speakers), the guests of any event
   during the recording are offered too. Saving rewrites the transcript
   without transcribing again. If you use Transcribe Again later, a voice that
   speaks at the same times keeps its name. Transcripts made before version 0.4
   need Transcribe Again before their voices can be named.
 - Voice recognition. Notarie remembers the voices you name and recognises
   them in later recordings. Turn it on with "Recognise voices from earlier
-  recordings" in Settings › Transcription.
+  recordings" in Settings › Speakers.
 
 ### How voice recognition works
 
@@ -159,8 +160,9 @@ unchanged. You can turn it off in Settings › Transcription.
 
 You can add an OpenAI key in Settings › Cloud. If you choose "OpenAI (cloud,
 tells speakers apart)", that recording's audio is sent to OpenAI. To change
-models, choose Recordings › the recording › Transcribe Again, as long as its
-audio is still kept.
+models, or to use one language for a recording, open the recording in the
+Recordings window and choose Transcribe Again…, as long as its audio is still
+kept.
 
 ## Your transcripts
 
@@ -289,8 +291,8 @@ Before a meeting:
 - "Prepare an agenda for Thursday's steering group from the open points in
   the last two steering group transcripts."
 
-Speaker labels help. Name the speakers in Notarie (Recordings › the
-recording › Speakers…) before you ask about who said what; otherwise Claude
+Speaker labels help. Name the speakers in Notarie (the Recordings
+window) before you ask about who said what; otherwise Claude
 sees "Them (A)" and "Them (B)".
 
 ### Ongoing use
@@ -371,8 +373,8 @@ Notarie. Settings › Permissions shows where each one stands.
 Both audio permissions are listed under Screen & System Audio Recording. The
 default method needs System Audio Recording permission, can leave out apps you
 list and does not trigger screen recording reminders. If it records silence
-despite that permission, choose "Screen Recording (try this if the other side
-is silent)" under Settings › Transcription › Call audio. That method needs
+despite that permission, choose "Screen Recording" under Settings › Transcription › Call
+audio. That method needs
 Screen Recording permission. macOS can't report the System Audio Recording
 grant, so silence is the only sign that it is missing.
 

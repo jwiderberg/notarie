@@ -550,7 +550,7 @@ if let idx = CommandLine.arguments.firstIndex(of: "--deliver") {
 // Settings / setup window harness: the windows alone, without AppDelegate —
 // so no instance lock (it runs next to the real menubar app), no recording,
 // no calendar poll. Quits when the window closes.
-//   notarie --settings-window [general|transcription|cloud|calendar|permissions]
+//   notarie --settings-window [general|transcription|speakers|calendar|cloud|permissions]
 //                    [--test-key] [--grant-calendar] [--snapshot <dir>]
 //   notarie --onboarding [1-4] [--snapshot <dir>]
 // --test-key presses Test Key and prints only the HTTP status; --grant-calendar
@@ -738,7 +738,7 @@ if let idx = CommandLine.arguments.firstIndex(of: "--invitees") {
 // The voices the diarizer finds in each file and how alike they are across
 // files, then what the app would ask.
 //   notarie --voice-windows [--snapshot <dir>]
-// The Voices and Speakers windows on invented data.
+// The Voices and Recordings windows on invented data.
 if let idx = CommandLine.arguments.firstIndex(of: "--voice-check") {
     let paths = Array(CommandLine.arguments[(idx + 1)...])
     guard paths.count >= 2 else {
@@ -807,16 +807,41 @@ if CommandLine.arguments.contains("--voice-windows") {
     let results = SlotResults(mic: [], system: [STTResult(segments: [
         STTSegment(start: 0, end: 400, text: "", speaker: "A"), STTSegment(start: 400, end: 430, text: "", speaker: "B"),
     ], language: "en")], roomOnMic: false, names: ["system:A": "Anna Berg"])
-    let speakers = SpeakersWindowController(
-        slot: Outbox.slot(forDir: dir), meta: meta, results: results, suggestions: ["Anna Berg"], events: ["Product sync"], canPlay: { false },
-        onSave: { changes, _ in print("save \(changes)"); return true }, onClose: {})
+    let voiceList = results.voices(meta)
+    let hour: Double = 3600
+    func recording(_ slug: String, _ title: String, hoursAgo: Double, minutes: Double, _ state: RecordingItem.State, _ status: String) -> RecordingItem {
+        var item = RecordingItem(slug: slug, title: title, startedAt: Date().addingTimeInterval(-hoursAgo * hour),
+                                 seconds: minutes * 60, state: state, status: status, model: "Large v3")
+        item.hasTranscript = state != .recorded && state != .transcribing
+        item.hasAudio = true
+        item.canName = item.hasTranscript
+        item.canSaveAgain = state == .failed || state == .waiting
+        return item
+    }
+    let recordings = RecordingsWindowController(actions: RecordingsActions(
+        list: { [
+            recording("a", "Product sync", hoursAgo: 1, minutes: 32, .saved, "saved"),
+            recording("b", "Interview with a rather long title that will not fit in the list", hoursAgo: 3, minutes: 61, .transcribing, "transcribing"),
+            recording("c", "Customer call", hoursAgo: 26, minutes: 48, .failed, "couldn't be saved to Notes"),
+            recording("d", "Weekly planning", hoursAgo: 24 * 12, minutes: 25, .saved, "saved"),
+        ] },
+        speakers: { _ in RecordingSpeakers(generation: results.generation, voices: voiceList,
+                                           suggestions: ["Anna Berg", "Robert Andersson", "Sam Lee"], events: ["Product sync"]) },
+        models: { _ in (TranscriptionModel.allCases.filter { $0.engine == .whisperKit }, .largeV3) },
+        openTranscript: { print("open \($0)") },
+        showInFinder: { print("finder \($0 ?? "all")") },
+        transcribeAgain: { slug, model, language in print("transcribe \(slug) \(model.rawValue) \(language)") },
+        saveAgain: { print("save again \($0)") },
+        saveNames: { slug, changes, _ in print("save \(slug) \(changes)"); return true },
+        canPlay: { false }), onClose: {})
+    let speakers = recordings
     voices.showWindow(nil)
     speakers.showWindow(nil)
     Task { @MainActor in
         guard let snapshotDir else { return }
         try? FileManager.default.createDirectory(at: snapshotDir, withIntermediateDirectories: true)
         try? await Task.sleep(for: .milliseconds(500))
-        for (name, window) in [("voices", voices.window), ("speakers", speakers.window)] {
+        for (name, window) in [("voices", voices.window), ("recordings", speakers.window)] {
             guard let view = window?.contentView?.superview else { continue }
             view.layoutSubtreeIfNeeded()
             guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }

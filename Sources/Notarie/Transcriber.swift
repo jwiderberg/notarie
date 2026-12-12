@@ -48,8 +48,8 @@ enum TranscriptionModel: String, CaseIterable, Codable, Sendable {
     // Large v3 over Turbo: accuracy beats speed for this tool — a recording
     // is transcribed once in the background and read many times, so the
     // extra minutes on the ANE are invisible while the mis-heard names in
-    // Turbo output are not. Turbo stays selectable from the Re-transcribe
-    // menu for a quick first pass.
+    // Turbo output are not. Turbo stays selectable in Transcribe Again
+    // for a quick first pass.
     static let `default`: TranscriptionModel = .largeV3
 
     /// Where the model runs. Drives which engine Transcriber dispatches to.
@@ -65,7 +65,17 @@ enum TranscriptionModel: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// Human-readable label for the re-transcribe menu.
+    /// The name alone, where the choice isn't being made.
+    var shortName: String {
+        switch self {
+        case .turbo:         return "Large v3 Turbo"
+        case .largeV3:       return "Large v3"
+        case .medium:        return "Medium"
+        case .openAIDiarize: return "OpenAI"
+        }
+    }
+
+    /// Human-readable label where a model is chosen.
     var displayName: String {
         switch self {
         case .turbo:         return "Large v3 Turbo (on this Mac, faster)"

@@ -34,7 +34,7 @@ enum SpeakerName {
     }
 }
 
-/// The names the Speakers window offers for a recording. Only offered: an
+/// The names the Recordings window offers for a recording's speakers. Only offered: an
 /// invite says who was asked, not who spoke, and never which voice is whose.
 enum SpeakerSuggestions {
     /// The invite's attendees first (the recording's event's, then those of
@@ -153,7 +153,7 @@ struct SpeakerLabels {
 }
 
 struct SlotResults: Codable, Sendable {
-    /// A voice of the recording, as the Speakers window shows it.
+    /// A voice of the recording, as the Recordings window shows it.
     struct Voice: Sendable, Equatable {
         let key: String
         /// What the transcript says without a name from the user.

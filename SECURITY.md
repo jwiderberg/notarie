@@ -88,8 +88,8 @@ for a tagged recording are stored in that recording's `meta.json` on your Mac.
 They are added to the Markdown file in your transcripts folder only when full
 meeting details is on in Settings › General.
 
-The call window is read only while a recording runs and "Read the call window
-for names" is on in Settings › Transcription. Every 2 seconds the app takes a
+The call window is read only while a recording runs and "Read names from the
+call window" is on in Settings › Speakers. Every 2 seconds the app takes a
 screenshot of the meeting window alone for Zoom, Teams, Webex or Google Meet.
 It reads the image on the Mac with Apple Vision and discards the image. It
 keeps the names on video tiles, the highlighted speaker, caption lines and
@@ -114,7 +114,7 @@ cannot be decrypted, the app reports the problem and does not replace it.
 file and its key. Names already in transcripts remain. The encryption cannot
 protect the data from malware that obtains the app's key from the keychain.
 
-With "Suggest names from macOS Calendar" on, opening a recording's Speakers…
+With "Suggest calendar guests" on, choosing a recording in the Recordings
 window reads the calendar events at the time of that recording and lists their
 guests. This setting is off by default. The calendar information read at this
 point is not stored, logged or sent. A name you choose and save is added to the

@@ -30,7 +30,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var counterHidden = false
     // ⌃⌥⌘R: start a recording named after the time, or stop the current one.
     private var quickRecordHotKey: GlobalHotKey?
-    private var speakersWindow: SpeakersWindowController?
+    private var recordingsWindow: RecordingsWindowController?
+    /// The recording being transcribed, and the ones waiting behind it.
+    private var transcribingSlug: String?
+    private var queuedSlugs: [String] = []
     private var voicesWindow: VoicesWindowController?
 
     // Calendar prompt loop. Polls the calendar (EventKit) for soon-to-start
@@ -559,18 +562,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             // Shows the global shortcut; works from any app, not only here.
             let quick = NSMenuItem(
-                title: "Quick Recording (Named by Time)",
+                title: "Quick Recording",
                 action: #selector(quickRecordFromMenu),
                 keyEquivalent: "r"
             )
             quick.keyEquivalentModifierMask = [.control, .option, .command]
+            quick.toolTip = "Starts a recording named by the time, with no questions"
             menu.addItem(quick)
-            if let recordings = makeRecordingsMenuItem() {
-                menu.addItem(recordings)
+            // The newest recordings, one click from their window; what can
+            // be done with one is there, not in submenus.
+            let recent = recordingItems(limit: 3)
+            if !recent.isEmpty {
+                menu.addItem(.separator())
+                menu.addItem(.sectionHeader(title: "Recent"))
+                for item in recent {
+                    let row = NSMenuItem(title: item.title, action: #selector(showRecording(_:)), keyEquivalent: "")
+                    row.subtitle = RecordingsList.subtitle(item, now: Date())
+                    let image = NSImage(systemSymbolName: item.state.symbol, accessibilityDescription: item.status)
+                    row.image = image?.withSymbolConfiguration(.init(hierarchicalColor: RecordingsWindowController.tint(item.state)))
+                    row.representedObject = item.slug
+                    menu.addItem(row)
+                }
+                menu.addItem(
+                    NSMenuItem(
+                        title: "Show All Recordings…",
+                        action: #selector(showRecordings),
+                        keyEquivalent: "0"
+                    )
+                )
             }
-            if let voices = makeVoicesMenuItem() {
-                menu.addItem(voices)
-            }
+            menu.addItem(.separator())
             menu.addItem(
                 NSMenuItem(
                     title: "Import Voice Memos…",
@@ -585,6 +606,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     keyEquivalent: "t"
                 )
             )
+            menu.addItem(.separator())
+            if let voices = makeVoicesMenuItem() {
+                menu.addItem(voices)
+            }
             menu.addItem(
                 NSMenuItem(
                     title: "Settings…",
@@ -592,7 +617,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     keyEquivalent: ","
                 )
             )
-            menu.addItem(makeLanguageMenuItem())
             let pending = pendingDeliveryCount()
             if pending > 0 {
                 menu.addItem(
@@ -614,14 +638,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(header)
             transcribingHeaderItem = header
         }
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(
-            NSMenuItem(
-                title: "Show Recordings in Finder",
-                action: #selector(showOutbox),
-                keyEquivalent: "o"
-            )
-        )
         menu.addItem(NSMenuItem.separator())
         menu.addItem(
             NSMenuItem(
@@ -652,6 +668,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem.menu = menu
             button.action = nil
             button.toolTip = Self.appName
+            // Not while recording: this runs every second then.
+            recordingsWindow?.reload()
         }
 
         if session.isRunning, let startedAt = session.meta?.started_at {
@@ -987,7 +1005,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard confirmMicInputOrCancel() else { return }
         do {
             // A clip still playing would be recorded.
-            speakersWindow?.stopClip()
+            recordingsWindow?.stopClip()
             voicesWindow?.stopClip()
             try await session.start(title: title, calendar: tag)
             isAutoStopping = false
@@ -1158,10 +1176,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startTranscription(
         slot: OutboxSlot,
         title: String,
-        model: TranscriptionModel? = nil
+        model: TranscriptionModel? = nil,
+        language: LanguageChoice? = nil
     ) {
         Task { @MainActor in
-            await transcribeAndDeliver(slot: slot, title: title, model: model)
+            await transcribeAndDeliver(slot: slot, title: title, model: model, language: language)
         }
     }
 
@@ -1172,7 +1191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func transcribeAndDeliver(
         slot: OutboxSlot,
         title: String,
-        model: TranscriptionModel? = nil
+        model: TranscriptionModel? = nil,
+        language: LanguageChoice? = nil
     ) async {
         queuedTranscriptionTitleForQuit = title
         // Resolved when the job is queued, so a settings change while it
@@ -1181,12 +1201,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let previous = transcribeChain
         if previous != nil {
             queuedTranscriptions += 1
+            queuedSlugs.append(slot.slug)
             refreshStatusItem()
         }
         let job = Task { @MainActor in
             await previous?.value
-            if previous != nil { queuedTranscriptions -= 1 }
-            await runTranscription(slot: slot, title: title, model: model)
+            if previous != nil {
+                queuedTranscriptions -= 1
+                if let index = queuedSlugs.firstIndex(of: slot.slug) { queuedSlugs.remove(at: index) }
+            }
+            await runTranscription(slot: slot, title: title, model: model, language: language)
         }
         transcribeChain = job
         await job.value
@@ -1201,9 +1225,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func runTranscription(
         slot: OutboxSlot,
         title: String,
-        model: TranscriptionModel
+        model: TranscriptionModel,
+        language: LanguageChoice? = nil
     ) async {
         transcribingTitle = title
+        transcribingSlug = slot.slug
         transcribeProgressPct = 0
         refreshStatusItem()
         // Count the attempt before it runs, so a job that takes the process
@@ -1218,15 +1244,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         defer {
             transcribingTitle = nil
+            transcribingSlug = nil
             transcribeProgressPct = 0
             refreshStatusItem()
+            // refreshStatusItem leaves the window alone while a recording runs.
+            recordingsWindow?.reload()
         }
         do {
             // Shared transcribe → build → persist core (see
             // TranscriptionJob). Progress arrives as a whole-job 0…1
             // fraction; forward it to the menu header.
             try await TranscriptionJob.run(
-                slot: slot, model: model, voices: .shared,
+                slot: slot, model: model, language: language, voices: .shared,
                 onProgress: { [weak self] f in
                     Task { @MainActor in self?.setTranscribeProgress(f) }
                 }
@@ -1236,7 +1265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             invalidatePendingDeliveryCache()
 
             // Don't pop the previous meeting's transcript over the
-            // current one — it stays in the Recordings menu.
+            // current one — it stays in the Recordings window.
             if !session.isRunning { NSWorkspace.shared.open(slot.transcriptURL) }
             await deliverPending(slot: slot)
             // Compression is the final serialized queue step. A queued
@@ -1250,7 +1279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             presentError("Transcription failed.", error: error)
             // The audio stays on disk: launch recovery retries the slot
             // (up to three attempts, transcription_failures) and the
-            // recording's "Re-transcribe with…" menu re-runs it by hand.
+            // Recordings window's Transcribe Again re-runs it by hand.
         }
     }
 
@@ -1259,6 +1288,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func showSettings() {
         let controller = settingsWindow ?? SettingsWindowController(
             onRunSetup: { [weak self] in self?.showOnboarding() },
+            onOpenVoices: { [weak self] in self?.showVoices() },
+            voicesSummary: { Self.voicesSummary() },
             onClose: { [weak self] in
                 self?.settingsWindow = nil
                 self?.refreshStatusItem()
@@ -1426,144 +1457,124 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    // Carried on each re-transcribe menu item so one selector can handle
-    // any (recording, model) pair the user picks.
-    private struct RetranscribeRequest {
-        let slug: String
-        let model: TranscriptionModel
+    // MARK: Recordings
+
+    /// The recordings as the menu and the Recordings window list them,
+    /// newest first.
+    private func recordingItems(limit: Int? = nil) -> [RecordingItem] {
+        Outbox.listSlots(limit: limit).map(recordingItem)
     }
 
-    /// Builds the "Recordings" submenu: recent recordings, each a status-
-    /// prefixed item expanding to its actions (open transcript,
-    /// re-transcribe, retry delivery). nil when there are none.
-    private func makeRecordingsMenuItem() -> NSMenuItem? {
-        let slots = Outbox.listSlots(limit: 10)
-        guard !slots.isEmpty else { return nil }
-
-        let parent = NSMenuItem(title: "Recordings", action: nil, keyEquivalent: "")
-        let menu = NSMenu()
-        for slot in slots {
-            let meta = try? Outbox.readMeta(from: slot.metaURL)
-            let status = recordingStatus(meta: meta, slot: slot)
-            let title = meta?.title ?? slot.slug
-            let item = NSMenuItem(title: "\(status.symbol) \(title)", action: nil, keyEquivalent: "")
-            item.submenu = makeRecordingSubmenu(slot: slot, meta: meta, statusLabel: status.label)
-            menu.addItem(item)
-        }
-        parent.submenu = menu
-        return parent
-    }
-
-    /// Status glyph + label for a recording, derived from its files + meta
-    /// and the sinks active right now: ✓ every applicable sink delivered,
-    /// ◯ nothing to deliver to, ⤴/⚠ something still pending.
-    private func recordingStatus(meta: RecordingMeta?, slot: OutboxSlot) -> (symbol: String, label: String) {
-        let hasTranscript = FileManager.default.fileExists(atPath: slot.transcriptURL.path)
-        guard let meta else { return hasTranscript ? ("◯", "transcribed") : ("●", "recorded") }
-        guard hasTranscript || meta.transcription != nil else { return ("●", "recorded") }
-        let applicable = SinkDispatcher.activeSinks().filter { $0.applies(to: meta) }
-        guard !applicable.isEmpty else { return ("◯", "transcribed") }
-        let pending = applicable.filter { !meta.isDelivered(to: $0.id) }
-        guard !pending.isEmpty else { return ("✓", "saved") }
-        let attempts = pending.map { meta.attempt(for: $0.id).attempt_count }.max() ?? 0
-        let destination = transcriptDestinationName()
-        if attempts > 0 { return ("⚠", "couldn't be saved to \(destination)") }
-        return ("⤴", "waiting to be saved to \(destination)")
-    }
-
-    private func makeRecordingSubmenu(slot: OutboxSlot, meta: RecordingMeta?, statusLabel: String) -> NSMenu {
-        let menu = NSMenu()
+    /// One recording's row: its state from its files, its meta and the
+    /// sinks active right now (saved once every applicable sink delivered).
+    private func recordingItem(_ slot: OutboxSlot) -> RecordingItem {
         let fm = FileManager.default
-
-        var headerBits = [statusLabel]
+        let meta = try? Outbox.readMeta(from: slot.metaURL)
+        let hasTranscript = fm.fileExists(atPath: slot.transcriptURL.path)
+        var item = RecordingItem(slug: slot.slug, title: meta?.title ?? slot.slug,
+                                 startedAt: meta?.started_at
+                                     ?? (try? slot.dirURL.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast,
+                                 seconds: meta.flatMap { meta in meta.ended_at.map { $0.timeIntervalSince(meta.started_at) } },
+                                 state: .recorded, status: "recorded")
+        item.hasTranscript = hasTranscript
+        item.hasAudio = slot.hasAudio
+        // Transcripts from before results.json have nothing to rebuild from.
+        item.canName = hasTranscript && fm.fileExists(atPath: SlotResults.url(in: slot).path)
         if let provenance = meta?.transcription {
-            if provenance.engine == VoiceMemoImporter.appleEngine {
-                headerBits.append("Apple Transcript")
-            } else if let model = TranscriptionModel(rawValue: provenance.model) {
-                headerBits.append(model.displayName)
+            item.model = provenance.engine == VoiceMemoImporter.appleEngine
+                ? "Apple Transcript" : TranscriptionModel(rawValue: provenance.model)?.shortName
+        }
+        if let meta, SinkDispatcher.isReady(slot), !SinkDispatcher.pendingSinks(for: meta).isEmpty { item.canSaveAgain = true }
+
+        if slot.slug == transcribingSlug {
+            item.set(.transcribing, "transcribing")
+        } else if queuedSlugs.contains(slot.slug) {
+            item.set(.queued, "waiting to be transcribed")
+        } else if let meta, hasTranscript || meta.transcription != nil {
+            let applicable = SinkDispatcher.activeSinks().filter { $0.applies(to: meta) }
+            // As the delivery itself sees it: a file counts only in the
+            // folder set now.
+            let pending = SinkDispatcher.pendingSinks(for: meta)
+            if applicable.isEmpty {
+                item.set(.transcribed, "transcribed")
+            } else if pending.isEmpty {
+                item.set(.saved, "saved")
+            } else if (pending.map { meta.attempt(for: $0.id).attempt_count }.max() ?? 0) > 0 {
+                item.set(.failed, "couldn't be saved to \(transcriptDestinationName())")
+            } else {
+                item.set(.waiting, "not saved to \(transcriptDestinationName()) yet")
             }
+        } else if hasTranscript {
+            item.set(.transcribed, "transcribed")
         }
-        let header = NSMenuItem(title: headerBits.joined(separator: " · "), action: nil, keyEquivalent: "")
-        header.isEnabled = false
-        menu.addItem(header)
-
-        if fm.fileExists(atPath: slot.transcriptURL.path) {
-            let item = NSMenuItem(title: "Open Transcript", action: #selector(openTranscript(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = slot.transcriptURL.path
-            menu.addItem(item)
-            // Transcripts from before results.json have nothing to rebuild from.
-            let canName = fm.fileExists(atPath: SlotResults.url(in: slot).path)
-            let speakers = NSMenuItem(title: canName ? "Speakers…" : "Speakers… (Transcribe Again First)",
-                                      action: canName ? #selector(showSpeakers(_:)) : nil, keyEquivalent: "")
-            speakers.target = self
-            speakers.representedObject = slot.slug
-            menu.addItem(speakers)
-        }
-
-        menu.addItem(.separator())
-
-        // A pruned local-only slot keeps only its transcript: nothing to re-run.
-        if slot.hasAudio {
-            let retranscribe = NSMenuItem(title: "Transcribe Again", action: nil, keyEquivalent: "")
-            let modelMenu = NSMenu()
-            let currentModel = meta?.transcription?.model
-            // A cloud model sends the audio to OpenAI: offered only while
-            // cloud transcription is switched on with a key (Settings ›
-            // Cloud), and never for a recording whose meta can't be read.
-            let cloudAllowed = meta != nil && Config.cloudTranscriptionAvailable()
-            for model in TranscriptionModel.allCases where cloudAllowed || model.engine != .openAI {
-                let modelItem = NSMenuItem(title: model.displayName, action: #selector(retranscribeSelected(_:)), keyEquivalent: "")
-                modelItem.target = self
-                modelItem.representedObject = RetranscribeRequest(slug: slot.slug, model: model)
-                modelItem.state = (model.rawValue == currentModel) ? .on : .off
-                modelMenu.addItem(modelItem)
-            }
-            retranscribe.submenu = modelMenu
-            menu.addItem(retranscribe)
-        }
-
-        if let meta, SinkDispatcher.isReady(slot), !SinkDispatcher.pendingSinks(for: meta).isEmpty {
-            let item = NSMenuItem(title: "Save Again", action: #selector(retryDeliveryOne(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = slot.slug
-            menu.addItem(item)
-        }
-        return menu
+        return item
     }
 
-    /// "Language" submenu — Auto / English / Swedish, ticked at the current
-    /// choice. Auto detects per recording; English/Swedish pin it. Applies
-    /// to the next (re-)transcription.
-    private func makeLanguageMenuItem() -> NSMenuItem {
-        let parent = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
-        let menu = NSMenu()
-        let current = Config.sttLanguageRaw()
-        for (label, code) in [("Auto (detect)", "auto"), ("English", "en"), ("Swedish", "sv")] {
-            let item = NSMenuItem(title: label, action: #selector(setLanguage(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = code
-            item.state = (current == code) ? .on : .off
-            menu.addItem(item)
-        }
-        parent.submenu = menu
-        return parent
+    private func slot(_ slug: String) -> OutboxSlot {
+        Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(slug, isDirectory: true))
     }
 
-    @objc private func setLanguage(_ sender: NSMenuItem) {
-        guard let code = sender.representedObject as? String else { return }
-        Settings.shared.set(Setting.sttLanguage, code)
-        refreshStatusItem()
+    @objc private func showRecordings() { showRecordingsWindow(selecting: nil) }
+
+    @objc private func showRecording(_ sender: NSMenuItem) {
+        showRecordingsWindow(selecting: sender.representedObject as? String)
     }
 
-    @objc private func openTranscript(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String else { return }
-        NSWorkspace.shared.open(URL(fileURLWithPath: path))
+    private func showRecordingsWindow(selecting slug: String?) {
+        let controller = recordingsWindow ?? RecordingsWindowController(
+            actions: RecordingsActions(
+                list: { [weak self] in self?.recordingItems() ?? [] },
+                speakers: { [weak self] slug in
+                    guard let self else { throw TranscriptionJob.JobError.noResults(slug) }
+                    return try speakers(of: slug)
+                },
+                models: { [weak self] slug in self?.modelsOffered(for: slug) ?? ([], nil) },
+                openTranscript: { [weak self] slug in
+                    guard let self else { return }
+                    NSWorkspace.shared.open(slot(slug).transcriptURL)
+                },
+                showInFinder: { [weak self] slug in
+                    guard let self else { return }
+                    if let slug {
+                        NSWorkspace.shared.activateFileViewerSelecting([slot(slug).dirURL])
+                    } else {
+                        showOutbox()
+                    }
+                },
+                transcribeAgain: { [weak self] slug, model, language in
+                    guard let self else { return }
+                    let slot = slot(slug)
+                    let title = (try? Outbox.readMeta(from: slot.metaURL))?.title ?? slug
+                    startTranscription(slot: slot, title: title, model: model, language: language)
+                },
+                saveAgain: { [weak self] slug in self?.saveAgain(slug) },
+                saveNames: { [weak self] slug, changes, generation in
+                    guard let self else { return false }
+                    return saveSpeakers(slot: slot(slug), changes: changes, generation: generation)
+                },
+                canPlay: { [weak self] in self?.session.isRunning == false }
+            ),
+            onClose: { [weak self] in self?.recordingsWindow = nil }
+        )
+        recordingsWindow = controller
+        if let slug { controller.select(slug: slug) } else { controller.reload() }
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
-    @objc private func retryDeliveryOne(_ sender: NSMenuItem) {
-        guard let slug = sender.representedObject as? String else { return }
-        let slot = Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(slug, isDirectory: true))
+    /// A cloud model sends the audio to OpenAI: offered only while cloud
+    /// transcription is switched on with a key (Settings › Cloud), and
+    /// never for a recording whose meta can't be read.
+    private func modelsOffered(for slug: String) -> (offered: [TranscriptionModel], last: TranscriptionModel?) {
+        let meta = try? Outbox.readMeta(from: slot(slug).metaURL)
+        let cloudAllowed = meta != nil && Config.cloudTranscriptionAvailable()
+        let offered = TranscriptionModel.allCases.filter { cloudAllowed || $0.engine != .openAI }
+        return (offered, (meta?.transcription?.model).flatMap(TranscriptionModel.init(rawValue:)))
+    }
+
+    private func saveAgain(_ slug: String) {
+        let slot = slot(slug)
         Task { @MainActor in
             // The user asked: skip the backoff wait, and say what failed.
             let outcomes = await deliverPending(slot: slot, ignoringSchedule: true)
@@ -1575,44 +1586,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func retranscribeSelected(_ sender: NSMenuItem) {
-        guard let req = sender.representedObject as? RetranscribeRequest else { return }
-        let dir = Outbox.rootURL.appendingPathComponent(req.slug, isDirectory: true)
-        let slot = Outbox.slot(forDir: dir)
-        let title = (try? Outbox.readMeta(from: slot.metaURL))?.title ?? req.slug
-        startTranscription(slot: slot, title: title, model: req.model)
-    }
-
     // MARK: Speakers and voices
 
-    @objc private func showSpeakers(_ sender: NSMenuItem) {
-        guard let slug = sender.representedObject as? String else { return }
-        let slot = Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(slug, isDirectory: true))
-        do {
-            guard let results = try SlotResults.read(slot) else { throw TranscriptionJob.JobError.noResults(slug) }
-            let meta = try Outbox.readMeta(from: slot.metaURL)
-            // Names to pick from; without the stored voices they're typed.
-            let people = VoiceStore.shared.exists ? (try? VoiceStore.shared.read().people.compactMap(\.name)) ?? [] : []
-            let invites = Self.invites(for: meta)
-            speakersWindow?.close()
-            let controller = SpeakersWindowController(
-                slot: slot, meta: meta, results: results,
-                suggestions: SpeakerSuggestions.names(meta: meta, invites: invites, call: results.call,
-                                                      people: people, owner: Config.ownerEmail()),
-                events: invites.map { Outbox.normalizeTitle($0.title) },
-                canPlay: { [weak self] in self?.session.isRunning == false },
-                onSave: { [weak self] changes, generation in
-                    self?.saveSpeakers(slot: slot, changes: changes, generation: generation) ?? true
-                },
-                onClose: { [weak self] in self?.speakersWindow = nil }
-            )
-            speakersWindow = controller
-            controller.showWindow(nil)
-            controller.window?.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-        } catch {
-            presentError("Couldn't open the speakers.", error: error)
-        }
+    /// The voices of a recording and the names to pick from; without the
+    /// stored voices they're typed.
+    private func speakers(of slug: String) throws -> RecordingSpeakers {
+        let slot = slot(slug)
+        guard let results = try SlotResults.read(slot) else { throw TranscriptionJob.JobError.noResults(slug) }
+        let meta = try Outbox.readMeta(from: slot.metaURL)
+        let people = VoiceStore.shared.exists ? (try? VoiceStore.shared.read().people.compactMap(\.name)) ?? [] : []
+        let invites = Self.invites(for: meta)
+        return RecordingSpeakers(
+            generation: results.generation, voices: results.voices(meta),
+            suggestions: SpeakerSuggestions.names(meta: meta, invites: invites, call: results.call,
+                                                  people: people, owner: Config.ownerEmail()),
+            events: invites.map { Outbox.normalizeTitle($0.title) })
     }
 
     /// The macOS Calendar events a recording was made in; none unless the
@@ -1634,7 +1622,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard try renamed || SlotResults.read(slot)?.generation == generation else {
                 let alert = NSAlert()
                 alert.messageText = "The speakers weren't saved."
-                alert.informativeText = "This recording was transcribed again while the window was open, so its speakers may have changed. Close the window and open Speakers again."
+                alert.informativeText = "This recording was transcribed again while the window was open, so its speakers may have changed. Choose the recording again to see them."
                 alert.runModal()
                 return false
             }
@@ -1654,15 +1642,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         voicesWindow?.refresh()
+        recordingsWindow?.reload()
         return true
+    }
+
+    /// Questions waiting; 0 when nothing is stored, the stored voices can't
+    /// be opened (the window says what is wrong) or comparison is off.
+    private static func voiceQuestionCount() -> Int {
+        VoiceStore.shared.exists && Config.recognizeVoices() ? (try? VoiceStore.shared.questions().count) ?? 0 : 0
+    }
+
+    /// "3 people · 1 question waiting", for Settings; nil with nothing stored.
+    private static func voicesSummary() -> String? {
+        guard VoiceStore.shared.exists, let people = try? VoiceStore.shared.read().people.count else { return nil }
+        let questions = voiceQuestionCount()
+        return "\(people) \(people == 1 ? "person" : "people") · \(questions) \(questions == 1 ? "question" : "questions") waiting"
     }
 
     private func makeVoicesMenuItem() -> NSMenuItem? {
         guard Config.recognizeVoices() || VoiceStore.shared.exists else { return nil }
-        // Nothing stored, or stored voices that can't be opened: no count;
-        // the window says what is wrong.
-        let count = VoiceStore.shared.exists && Config.recognizeVoices() ? (try? VoiceStore.shared.questions().count) ?? 0 : 0
-        return NSMenuItem(title: count > 0 ? "Voices… (\(count) to check)" : "Voices…", action: #selector(showVoices), keyEquivalent: "")
+        let item = NSMenuItem(title: "Voices…", action: #selector(showVoices), keyEquivalent: "")
+        let count = Self.voiceQuestionCount()
+        if count > 0 { item.badge = NSMenuItemBadge(count: count) }
+        return item
     }
 
     @objc private func showVoices() {

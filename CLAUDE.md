@@ -89,7 +89,8 @@ stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <
 `--detect-lang <audio>`, `--dup-check <slug>`, `--diarize <audio>`, `--hallucination-check <audio> [--language <code>]`
 (each line with the diarizer's speech under it, Whisper's window scores and
 words per second; for tuning made-up-line rules),
-`--voice-check <audio> <audio> …`, `--voice-windows [--snapshot <dir>]`,
+`--voice-check <audio> <audio> …`, `--voice-windows [--snapshot <dir>]`
+(the Voices and Recordings windows on invented data),
 `--echo-cancel <mic-audio> <system-audio> <out.caf>`,
 `--import-file <path> [--title T] [--model <id>]`, `--deliver <slug> [--run]`
 (the delivery plan, or one attempt per pending sink), `--cleanup-test`,
@@ -246,10 +247,10 @@ of a meeting while the menubar keeps saying "recording". The rules:
   been transcribed, removes the whole slot only once it was delivered
   somewhere, and otherwise removes audio only. It never touches the
   transcripts folder. `listSlots` therefore lists transcript-only slots;
-  Re-transcribe is offered only when audio exists.
+  Transcribe Again is offered only when audio exists.
 - **Cloud only by explicit choice.** `Config.defaultModel()` resolves a cloud
   pick to the local default while cloud transcription is off or has no key;
-  the Re-transcribe menu offers the cloud model only when
+  the Transcribe Again sheet offers the cloud model only when
   `Config.cloudTranscriptionAvailable()`.
 - **HTTP goes through `HTTP.session`** (HTTPSession.swift): ephemeral, no URL
   cache, no cookies, refuses redirects. `URLSession.shared` persists request
@@ -445,8 +446,29 @@ of a meeting while the menubar keeps saying "recording". The rules:
   `RegisterEventHotKey` (no Accessibility grant; logs when another app holds
   it): start "Recording yyyy-MM-dd HH:mm" with no dialog or calendar tag, or
   stop the recording that is on. The menu lists it as Quick Recording.
-- **UI:** `SettingsWindow` (General / Transcription / Cloud / Calendar /
-  Permissions; AppKit; every control writes through `Settings.shared`),
+- **Menu and Recordings window:** the menu is flat: the three newest
+  recordings under Recent (state icon, a second line with when, how long
+  and the state when it isn't saved), Show All Recordings…, no submenu per
+  recording and no Language submenu. Clicking one opens
+  `RecordingsWindowController` (RecordingsWindow.swift): the list by day with
+  a search, and for the chosen recording Open Transcript, Transcribe
+  Again… (a sheet with the model and the language), Show in Finder, Save
+  Again and its speakers (clip, name field, suggestions as buttons; it
+  replaces the Speakers window). The window only shows and collects:
+  AppDelegate does the work through `RecordingsActions`, and builds each
+  row in `recordingItem`. `RecordingsList.swift` has what both show, without
+  AppKit (sections, search, times, popup choices, language names;
+  RecordingsListTests). Names being typed are never rebuilt from under the
+  user, and leaving them unsaved asks first. Transcribe Again's language is
+  for that job alone: `TranscriptionJob.run(language:)` sets the task-local
+  `JobLanguage.choice`, which `Config.sttLanguage()` reads before the
+  setting, so Detect there overrides a pinned language too.
+- **UI:** `SettingsWindow` (General / Transcription / Speakers / Calendar /
+  Cloud / Permissions as toolbar icons; AppKit; grouped rows from
+  FormGroups.swift, where a control whose content changes needs a width
+  before it goes into `SettingsUI.row`; every control writes through
+  `Settings.shared`; the keep-audio and auto-stop popups list the value in
+  force even when it isn't one of the usual ones),
   `Onboarding` (4 steps on first launch, `settings.onboardingCompleted`;
   step 1 requires a transcripts folder and suggests
   `~/Notarie Transcripts`, outside Documents so background scripts can read it; "Run Setup Again" in General; the
@@ -597,7 +619,7 @@ transcription, with the system track as the reference:
   Synthetic only until checked on a real speakers recording.
 - About 40× realtime in release (~2 min for a 90-minute call); the vendored
   C++ is built with -O2 in debug too.
-- `ECHO_CANCEL` / Settings › Transcription › Echo, default on.
+- `ECHO_CANCEL` / Settings › Transcription › Remove echo, default on.
   `EchoCancellerTests` cover the correlator (lags, polarity, unrelated
   tracks), the line fit (constant, drift, a stray block), the reference
   plan, whole-file runs at 0.75 s and 3.5 s offsets (≥ 25 dB removed, near

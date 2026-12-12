@@ -80,8 +80,8 @@ app.
 
 When the recording stops, Notarie transcribes it. An hour-long meeting takes
 a few minutes. The transcript is saved in your chosen folder. The recording
-also appears under Recordings in the menu, where you can name speakers or
-transcribe it again.
+also appears under Recent in the menu. Click it to open the Recordings
+window, where you can name speakers or transcribe it again.
 
 Tell the people in the meeting that you are recording. In many places the law
 requires their consent.
