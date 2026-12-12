@@ -26,6 +26,10 @@
 //
 // Only for local transcriptions (the cloud model fails differently) and
 // only for a stream that was diarized, since the turns are the evidence.
+// A diarization that found no speech at all still judges: then every line
+// is on silence and only the repeats go. Text is read as the transcript
+// shows it (`TranscriptBuilder.cleanText`), so an invented "SPEAKER 1:"
+// prefix neither counts as text nor keeps a stream from looking empty.
 // The mic on a call isn't diarized, so its lines are never judged here.
 // Never empties a stream: if every line would go, all are kept.
 //
@@ -47,10 +51,10 @@ enum MadeUpLines {
 
     /// Why `segment` would be dropped, or nil to keep it. `previous` is the
     /// normalised text of the stream's earlier lines, oldest first.
-    static func reason(for segment: STTSegment, speech turns: [SpeakerTurn], previous: [String]) -> Reason? {
+    static func reason(for segment: STTSegment, language: String, speech turns: [SpeakerTurn], previous: [String]) -> Reason? {
         let length = segment.end - segment.start
         guard length > 0 else { return nil }
-        let text = TranscriptBuilder.stripWhisperTokens(segment.text)
+        let text = TranscriptBuilder.cleanText(segment.text, language: language)
         let speech = speechSeconds(from: segment.start, to: segment.end, in: turns)
         if length >= longLineSeconds, speech >= minSpeechSeconds {
             let characters = Float(text.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count)
@@ -68,19 +72,18 @@ enum MadeUpLines {
     /// The stream without its made-up lines, and how many went. Every
     /// result is kept (with fewer segments), so window languages stay put.
     static func filter(_ results: [STTResult], speech turns: [SpeakerTurn]) -> (results: [STTResult], dropped: Int) {
-        guard !turns.isEmpty else { return (results, 0) }
         var previous: [String] = []
         var dropped = 0
         var kept: [STTResult] = []
         for result in results {
             var segments: [STTSegment] = []
             for segment in result.segments {
-                let text = TranscriptBuilder.stripWhisperTokens(segment.text)
-                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let text = TranscriptBuilder.cleanText(segment.text, language: result.language)
+                if text.isEmpty {
                     segments.append(segment)
                     continue
                 }
-                if reason(for: segment, speech: turns, previous: previous) != nil {
+                if reason(for: segment, language: result.language, speech: turns, previous: previous) != nil {
                     dropped += 1
                 } else {
                     segments.append(segment)
@@ -92,7 +95,7 @@ enum MadeUpLines {
             kept.append(STTResult(segments: segments, language: result.language))
         }
         let content = kept.contains { result in
-            result.segments.contains { !TranscriptBuilder.stripWhisperTokens($0.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            result.segments.contains { !TranscriptBuilder.cleanText($0.text, language: result.language).isEmpty }
         }
         if dropped > 0, !content { return (results, 0) }
         return (kept, dropped)

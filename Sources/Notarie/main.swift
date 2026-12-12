@@ -856,9 +856,7 @@ if let idx = CommandLine.arguments.firstIndex(of: "--hallucination-check") {
             let turns = found.turns
             func overlap(_ a: Float, _ b: Float) -> Float {
                 guard b > a else { return 0 }
-                var covered: Float = 0
-                for t in turns { covered += max(0, min(b, t.end) - max(a, t.start)) }
-                return min(1, covered / (b - a))
+                return MadeUpLines.speechSeconds(from: a, to: b, in: turns) / (b - a)
             }
             print("start\tend\tspeech\tlogprob\tcompr\tnospeech\twps\tfilter\tlang\ttext")
             var previous: [String] = []
@@ -867,8 +865,9 @@ if let idx = CommandLine.arguments.firstIndex(of: "--hallucination-check") {
                 for seg in result.segments {
                     let text = TranscriptBuilder.stripWhisperTokens(seg.text).trimmingCharacters(in: .whitespacesAndNewlines)
                     if text.isEmpty { continue }
-                    let madeUp = MadeUpLines.reason(for: seg, speech: turns, previous: previous)
-                    previous.append(MadeUpLines.normalized(text))
+                    let cleaned = TranscriptBuilder.cleanText(seg.text, language: result.language)
+                    let madeUp = cleaned.isEmpty ? nil : MadeUpLines.reason(for: seg, language: result.language, speech: turns, previous: previous)
+                    if !cleaned.isEmpty { previous.append(MadeUpLines.normalized(cleaned)) }
                     if madeUp != nil { dropped += 1 }
                     let score = box.scores.last { $0.start == seg.start && $0.end == seg.end && $0.text == seg.text }
                     let speech = overlap(seg.start, seg.end)

@@ -269,7 +269,9 @@ enum TranscriptionJob {
     /// `MadeUpLines` against the speech the diarizer heard in this stream.
     /// Only ever called after a local (WhisperKit) diarization pass.
     private static func dropMadeUpLines(_ results: [STTResult], heard: Diarization?, stream: String, slug: String) -> [STTResult] {
-        guard let turns = heard?.turns, !turns.isEmpty else { return results }
+        // A diarization that heard nobody still judges (only repeats go);
+        // a failed one (nil) leaves the stream alone.
+        guard let turns = heard?.turns else { return results }
         let filtered = MadeUpLines.filter(results, speech: turns)
         if filtered.dropped > 0 {
             jobLog.notice("\(slug, privacy: .public): dropped \(filtered.dropped, privacy: .public) made-up line(s) from the \(stream, privacy: .public) stream")
