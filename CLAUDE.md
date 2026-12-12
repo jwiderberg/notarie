@@ -86,7 +86,9 @@ No TCC needed (`swift run notarie …`):
 stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <id>]`
 (a cloud `--model` is the consent to send that audio), `--probe-language <slug>`
 (per-stream language scores + decision, for calibrating `STT_LANGUAGE_MARGIN`),
-`--detect-lang <audio>`, `--dup-check <slug>`, `--diarize <audio>`,
+`--detect-lang <audio>`, `--dup-check <slug>`, `--diarize <audio>`, `--hallucination-check <audio> [--language <code>]`
+(each line with the diarizer's speech under it, Whisper's window scores and
+words per second; for tuning made-up-line rules),
 `--voice-check <audio> <audio> …`, `--voice-windows [--snapshot <dir>]`,
 `--echo-cancel <mic-audio> <system-audio> <out.caf>`,
 `--import-file <path> [--title T] [--model <id>]`, `--deliver <slug> [--run]`

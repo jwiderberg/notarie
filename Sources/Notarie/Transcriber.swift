@@ -132,6 +132,21 @@ final class Transcriber: @unchecked Sendable {
     /// the same lines always go to the unified log at notice level.
     var trace: (@Sendable (String) -> Void)?
 
+    /// Whisper's own scores for one decoded segment, for the
+    /// `--hallucination-check` harness. Times are seconds from the file start.
+    struct SegmentScores: Sendable {
+        let start: Float
+        let end: Float
+        let text: String
+        let avgLogprob: Float
+        let compressionRatio: Float
+        let noSpeechProb: Float
+    }
+
+    /// Receives every decoded segment with its scores (including passes a
+    /// re-roll replaced); only the harness sets it.
+    var segmentScores: (@Sendable (SegmentScores) -> Void)?
+
     private func traceLine(_ line: String) {
         transcribeLog.notice("\(line, privacy: .public)")
         trace?(line)
@@ -266,6 +281,13 @@ final class Transcriber: @unchecked Sendable {
         let raw: [TranscriptionSegment]
         do { raw = try await pipe.transcribe(audioArray: array, decodeOptions: options).flatMap { $0.segments } } catch {
             throw TranscriberError.transcribeFailed(underlying: error)
+        }
+        if let segmentScores {
+            for seg in raw {
+                segmentScores(SegmentScores(
+                    start: seg.start + Float(offset), end: seg.end + Float(offset), text: seg.text,
+                    avgLogprob: seg.avgLogprob, compressionRatio: seg.compressionRatio, noSpeechProb: seg.noSpeechProb))
+            }
         }
         let content = raw.filter { seg in
             let stripped = TranscriptBuilder.stripWhisperTokens(seg.text).trimmingCharacters(in: .whitespacesAndNewlines)

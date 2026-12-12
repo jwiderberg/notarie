@@ -830,6 +830,61 @@ if CommandLine.arguments.contains("--voice-windows") {
     exit(0)
 }
 
+// Made-up line check (no TCC needed, nothing stored):
+//   notarie --hallucination-check <audio file> [--language <code>]
+// Transcribes the file like the app (the languages in Settings, or the
+// pin), diarizes it for where people speak, and prints one row per line:
+// the share of the line the diarizer heard speech in, Whisper's mean
+// log-probability, compression ratio and no-speech probability, words per
+// second of speech, and whether today's filters already drop it.
+if let idx = CommandLine.arguments.firstIndex(of: "--hallucination-check") {
+    let args = CommandLine.arguments
+    guard idx + 1 < args.count else {
+        FileHandle.standardError.write(Data("usage: --hallucination-check <audio file> [--language <code>]\n".utf8))
+        exit(2)
+    }
+    let path = args[idx + 1]
+    let language = args.firstIndex(of: "--language").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+    final class Box: @unchecked Sendable { var scores: [Transcriber.SegmentScores] = []; let lock = NSLock() }
+    let box = Box()
+    Transcriber.shared.segmentScores = { s in box.lock.lock(); box.scores.append(s); box.lock.unlock() }
+    Transcriber.shared.trace = { FileHandle.standardError.write(Data("\($0)\n".utf8)) }
+    Task {
+        do {
+            let results = try await Transcriber.shared.transcribe(audioPath: path, language: language)
+            let found = try await Diarizer.shared.diarize(audioPath: path)
+            let turns = found.turns
+            func overlap(_ a: Float, _ b: Float) -> Float {
+                guard b > a else { return 0 }
+                var covered: Float = 0
+                for t in turns { covered += max(0, min(b, t.end) - max(a, t.start)) }
+                return min(1, covered / (b - a))
+            }
+            print("start\tend\tspeech\tlogprob\tcompr\tnospeech\twps\tfilter\tlang\ttext")
+            for result in results {
+                for seg in result.segments {
+                    let text = TranscriptBuilder.stripWhisperTokens(seg.text).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if text.isEmpty { continue }
+                    let score = box.scores.last { $0.start == seg.start && $0.end == seg.end && $0.text == seg.text }
+                    let speech = overlap(seg.start, seg.end)
+                    let speechSeconds = max(0.1, speech * (seg.end - seg.start))
+                    let words = Float(text.split(whereSeparator: \.isWhitespace).count)
+                    let filter = TranscriptBuilder.isKnownHallucination(seg.text) ? "stock"
+                        : TranscriptBuilder.isRepetitionLoop(seg.text) ? "loop" : "-"
+                    print(String(format: "%.1f\t%.1f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t", seg.start, seg.end, speech,
+                                 score?.avgLogprob ?? .nan, score?.compressionRatio ?? .nan, score?.noSpeechProb ?? .nan,
+                                 words / speechSeconds) + "\(filter)\t\(result.language)\t\(text.replacingOccurrences(of: "\n", with: " "))")
+                }
+            }
+            exit(0)
+        } catch {
+            FileHandle.standardError.write(Data("hallucination check failed: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+    dispatchMain()
+}
+
 // Diarization harness (no TCC needed):
 //   notarie --diarize <audio file>
 // Prints every speaker turn and the timing, for checking the diarizer on a
