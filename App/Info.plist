@@ -33,10 +33,10 @@
     <string>notarie</string>
 
     <key>CFBundleVersion</key>
-    <string>17</string>
+    <string>18</string>
 
     <key>CFBundleShortVersionString</key>
-    <string>0.5.8</string>
+    <string>0.5.9</string>
 
     <key>CFBundlePackageType</key>
     <string>APPL</string>
