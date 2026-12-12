@@ -41,13 +41,32 @@ enum TranscriptionJob {
         }
     }
 
+    /// `language` is a choice for this job alone (nil: the setting).
     @discardableResult
     static func run(
         slot: OutboxSlot,
         model: TranscriptionModel = .default,
+        language: LanguageChoice? = nil,
         allowCloudForLocalOnly: Bool = false,
         voices: VoiceStore? = nil,
         onProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> TranscriptBuilder.Output {
+        guard let language else {
+            return try await runJob(slot: slot, model: model, allowCloudForLocalOnly: allowCloudForLocalOnly,
+                                    voices: voices, onProgress: onProgress)
+        }
+        return try await JobLanguage.$choice.withValue(language) {
+            try await runJob(slot: slot, model: model, allowCloudForLocalOnly: allowCloudForLocalOnly,
+                             voices: voices, onProgress: onProgress)
+        }
+    }
+
+    private static func runJob(
+        slot: OutboxSlot,
+        model: TranscriptionModel,
+        allowCloudForLocalOnly: Bool,
+        voices: VoiceStore?,
+        onProgress: (@Sendable (Double) -> Void)?
     ) async throws -> TranscriptBuilder.Output {
         // Reload meta from disk so the call is decoupled from any in-memory
         // RecordingSession state (which stop() may have cleared).

@@ -102,6 +102,8 @@ enum Config {
 
     /// Resolved pin: a language code, or nil for "auto" (detect).
     static func sttLanguage() -> String? {
+        // A choice made for the job this runs in (Transcribe Again) wins.
+        if let choice = JobLanguage.choice { return choice.pin }
         let value = sttLanguageRaw()
         return value == "auto" ? nil : value
     }
@@ -159,7 +161,7 @@ enum Config {
     /// The macOS Calendar calendars to read; empty means all of them.
     static func macCalendars() -> [CalendarRef] { get(Setting.macCalendars).compactMap(CalendarRef.init(stored:)) }
 
-    /// Whether the Speakers window offers the guests of the macOS Calendar
+    /// Whether the Recordings window offers the guests of the macOS Calendar
     /// events during the recording (InviteLookup). Default off.
     static func suggestInvitees() -> Bool { get(Setting.suggestInvitees) }
 
