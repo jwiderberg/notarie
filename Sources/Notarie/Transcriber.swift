@@ -295,7 +295,7 @@ final class Transcriber: @unchecked Sendable {
         }
         let score = content.isEmpty ? -Float.infinity : content.map(\.avgLogprob).reduce(0, +) / Float(content.count)
         return ChunkPass(
-            segments: raw.map { STTSegment(start: $0.start + Float(offset), end: $0.end + Float(offset), text: $0.text, speaker: nil) },
+            segments: raw.map { STTSegment(start: $0.start + Float(offset), end: $0.end + Float(offset), text: $0.text, speaker: nil, windowCompression: $0.compressionRatio) },
             score: score, hasContent: !content.isEmpty,
             lastEnd: raw.last.map { Double($0.end) } ?? 0
         )

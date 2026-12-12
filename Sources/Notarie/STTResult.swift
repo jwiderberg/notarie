@@ -24,6 +24,10 @@ struct STTSegment: Codable, Sendable, Equatable {
     // engine separates speakers; nil when it doesn't (WhisperKit). Used to
     // split the system stream into distinct remote participants.
     let speaker: String?
+    // WhisperKit's compression ratio for the 30 s window this segment was
+    // decoded in (it scores windows, not lines); nil for other engines and
+    // for results saved before 0.5.9. Read by `MadeUpLines`.
+    var windowCompression: Float? = nil
 }
 
 struct STTResult: Codable, Sendable {

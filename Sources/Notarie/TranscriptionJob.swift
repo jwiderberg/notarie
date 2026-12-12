@@ -91,6 +91,7 @@ enum TranscriptionJob {
             )
             if diarize {
                 heard = await diarizeAudio(audio, onProgress: onProgress.map { cb in { @Sendable f in cb(sttShare + f * (1 - sttShare)) } })
+                results = dropMadeUpLines(results, heard: heard, stream: "file", slug: slot.slug)
                 if let labels = heard?.labels { results = Diarizer.label(results, with: labels) }
             }
             let output = try finish(
@@ -192,10 +193,12 @@ enum TranscriptionJob {
         if roomOnMic {
             if Config.diarizationEnabled(), model.engine == .whisperKit, !micResults.isEmpty {
                 heard = await diarizeAudio(micForSTT, onProgress: diarizeProgress)
+                micResults = dropMadeUpLines(micResults, heard: heard, stream: "mic", slug: slot.slug)
                 if let labels = heard?.labels { micResults = Diarizer.label(micResults, with: labels) }
             }
         } else if (diarize || collect) && !duplicate && !systemResults.isEmpty {
             heard = await diarizeAudio(systemAudio, onProgress: diarizeProgress)
+            systemResults = dropMadeUpLines(systemResults, heard: heard, stream: "system", slug: slot.slug)
             if diarize, let labels = heard?.labels { systemResults = Diarizer.label(systemResults, with: labels) }
         }
         let labelled = (roomOnMic || diarize) && heard?.labels != nil
@@ -263,6 +266,17 @@ enum TranscriptionJob {
     /// Best-effort: a diarization failure (models not downloadable, odd
     /// file) must never cost the transcript, so it logs and returns the
     /// nil; the segments then stay unlabelled.
+    /// `MadeUpLines` against the speech the diarizer heard in this stream.
+    /// Only ever called after a local (WhisperKit) diarization pass.
+    private static func dropMadeUpLines(_ results: [STTResult], heard: Diarization?, stream: String, slug: String) -> [STTResult] {
+        guard let turns = heard?.turns, !turns.isEmpty else { return results }
+        let filtered = MadeUpLines.filter(results, speech: turns)
+        if filtered.dropped > 0 {
+            jobLog.notice("\(slug, privacy: .public): dropped \(filtered.dropped, privacy: .public) made-up line(s) from the \(stream, privacy: .public) stream")
+        }
+        return filtered.results
+    }
+
     private static func diarizeAudio(_ audio: URL, onProgress: (@Sendable (Double) -> Void)?) async -> Diarization? {
         do {
             return try await Diarizer.shared.diarize(audioPath: audio.path, onProgress: onProgress)

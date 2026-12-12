@@ -140,7 +140,7 @@ final class Diarizer: @unchecked Sendable {
         return results.map { result in
             STTResult(
                 segments: result.segments.map { seg in
-                    STTSegment(start: seg.start, end: seg.end, text: seg.text, speaker: speaker(for: seg, in: turns))
+                    STTSegment(start: seg.start, end: seg.end, text: seg.text, speaker: speaker(for: seg, in: turns), windowCompression: seg.windowCompression)
                 },
                 language: result.language
             )

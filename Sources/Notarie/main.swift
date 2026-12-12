@@ -861,21 +861,28 @@ if let idx = CommandLine.arguments.firstIndex(of: "--hallucination-check") {
                 return min(1, covered / (b - a))
             }
             print("start\tend\tspeech\tlogprob\tcompr\tnospeech\twps\tfilter\tlang\ttext")
+            var previous: [String] = []
+            var dropped = 0
             for result in results {
                 for seg in result.segments {
                     let text = TranscriptBuilder.stripWhisperTokens(seg.text).trimmingCharacters(in: .whitespacesAndNewlines)
                     if text.isEmpty { continue }
+                    let madeUp = MadeUpLines.reason(for: seg, speech: turns, previous: previous)
+                    previous.append(MadeUpLines.normalized(text))
+                    if madeUp != nil { dropped += 1 }
                     let score = box.scores.last { $0.start == seg.start && $0.end == seg.end && $0.text == seg.text }
                     let speech = overlap(seg.start, seg.end)
                     let speechSeconds = max(0.1, speech * (seg.end - seg.start))
                     let words = Float(text.split(whereSeparator: \.isWhitespace).count)
-                    let filter = TranscriptBuilder.isKnownHallucination(seg.text) ? "stock"
-                        : TranscriptBuilder.isRepetitionLoop(seg.text) ? "loop" : "-"
+                    let filter = madeUp.map { "DROP \($0.rawValue)" }
+                        ?? (TranscriptBuilder.isKnownHallucination(seg.text) ? "stock"
+                        : TranscriptBuilder.isRepetitionLoop(seg.text) ? "loop" : "-")
                     print(String(format: "%.1f\t%.1f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t", seg.start, seg.end, speech,
                                  score?.avgLogprob ?? .nan, score?.compressionRatio ?? .nan, score?.noSpeechProb ?? .nan,
                                  words / speechSeconds) + "\(filter)\t\(result.language)\t\(text.replacingOccurrences(of: "\n", with: " "))")
                 }
             }
+            FileHandle.standardError.write(Data("made-up lines the app would drop: \(dropped)\n".utf8))
             exit(0)
         } catch {
             FileHandle.standardError.write(Data("hallucination check failed: \(error)\n".utf8))

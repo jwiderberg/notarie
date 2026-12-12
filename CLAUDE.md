@@ -491,6 +491,24 @@ the bundle on every build. Don't edit the built copy.
 - If a grant seems stuck (System Settings still lists an old signature),
   remove the entry with the `–` button and grant it again on next launch.
 
+## Made-up lines
+
+`MadeUpLines` drops lines Whisper invented, judged against the diarizer's
+speech turns, in any language: a line of 10 s or more with 3 s or more of
+speech under it and fewer than 2.5 letters/digits per second of that speech
+(a subtitle credit or "music" written over real speech), and a line with
+under 20 % speech under it that repeats one of the stream's previous 6
+lines or comes from a window with compression ratio above 2.4. Speech
+alone is not enough: the diarizer misses short real replies. It runs in
+`TranscriptionJob` right after diarization, before labels, so only local
+transcriptions of a diarized stream are judged (imports, the system track,
+the mic in a room; never the mic on a call or the cloud engine), and it never
+empties a stream. WhisperKit scores windows, not lines (`avgLogprob` and
+compression are per 30 s decode, `noSpeechProb` is always 0), so
+`STTSegment.windowCompression` carries the window's ratio. The phrase list
+in TranscriptBuilder stays for single invented lines. Tune the thresholds with
+`--hallucination-check`, which marks each line the app would drop.
+
 ## In-room meetings
 
 When the system track was captured (exists, writer never failed) but
