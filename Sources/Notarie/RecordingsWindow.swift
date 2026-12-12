@@ -191,8 +191,14 @@ final class RecordingsWindowController: NSWindowController, NSWindowDelegate, NS
 
     /// Opens the window on one recording.
     func select(slug: String) {
-        // The one already shown: nothing is left, so nothing to ask.
-        if shown?.slug == slug, rowIndex(of: slug) != nil { return }
+        // The one already shown: nothing is left, so nothing to ask. It
+        // comes back into the list if a search hid it, and is read again.
+        if shown?.slug == slug {
+            if rowIndex(of: slug) == nil { search.stringValue = "" }
+            reload()
+            if let index = rowIndex(of: slug) { table.scrollRowToVisible(index) }
+            return
+        }
         guard confirmLeaving() else { return }
         if rowIndex(of: slug) == nil, !search.stringValue.isEmpty {
             search.stringValue = ""
@@ -463,8 +469,14 @@ final class RecordingsWindowController: NSWindowController, NSWindowDelegate, NS
         window?.makeFirstResponder(nil)
         for (voice, field) in zip(speakers.voices, fields) { field.stringValue = voice.name ?? "" }
         updateButtons()
-        // Kept only for the typed names when a search left it out.
-        if let slug = shown?.slug, rowIndex(of: slug) == nil { reload() }
+        // Kept only for the typed names when a search left it out. After
+        // the current event: this may run while the table is deciding a
+        // selection (the "Don't Save" answer).
+        if let slug = shown?.slug, rowIndex(of: slug) == nil {
+            Task { @MainActor in
+                if self.shown?.slug == slug, !self.dirty, self.rowIndex(of: slug) == nil { self.reload() }
+            }
+        }
     }
 
     /// false when the names weren't saved.
