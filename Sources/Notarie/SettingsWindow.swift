@@ -369,6 +369,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     // Calendar
     private let calendarSourcePopup = NSPopUpButton()
+    private let calendarLeadPopup = NSPopUpButton()
+    private let calendarLeadMessage = SettingsUI.messageLabel(width: messageWidth)
     private let calendarList = SettingsUI.vstack([], spacing: 4)
     private var calendarListRefs: [CalendarRef] = []
     private var calendarListViews: [NSView] = []
@@ -1171,6 +1173,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     private func buildCalendar() -> NSView {
         wire(calendarSourcePopup, #selector(calendarSourceChanged), width: 200)
+        wire(calendarLeadPopup, #selector(calendarLeadChanged), width: 200)
         wire(calendarGrantButton, #selector(grantCalendarAccess), width: 190)
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
@@ -1201,8 +1204,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         eventKitViews = [macCalendar]
         return groups([
             SettingsUI.group("Meetings", [
-                SettingsUI.row("Offer to record meetings from", note: "A few minutes before a meeting with a Zoom, Meet or Teams link, \(SettingsUI.appName) offers to record it and names the transcript after the event.",
+                SettingsUI.row("Offer to record meetings from", note: "Before a meeting with a Zoom, Meet or Teams link, \(SettingsUI.appName) offers to record it and names the transcript after the event.",
                                control: calendarSourcePopup),
+                SettingsUI.row("Offer", note: "How long before the meeting starts.",
+                               control: calendarLeadPopup, below: [calendarLeadMessage]),
             ]),
             macCalendar,
         ])
@@ -1218,6 +1223,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         if let index = calendarSourcePopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == current.rawValue }) {
             calendarSourcePopup.selectItem(at: index)
         }
+        fill(calendarLeadPopup, NumberChoices.values([1, 2, 5, 10], current: Config.calendarPromptMinutes()),
+             current: Config.calendarPromptMinutes(), title: NumberChoices.calendarPromptTitle)
+        calendarLeadPopup.isEnabled = current != .off
+        SettingsUI.show(calendarLeadMessage, info: SettingsUI.overrideNote(for: .calendarPromptMinutes))
         inviteesCheckbox.state = Config.suggestInvitees() ? .on : .off
         let usesMacCalendar = current == .eventkit || Config.suggestInvitees()
         eventKitViews.forEach { SettingsUI.setHidden($0, !usesMacCalendar) }
@@ -1283,6 +1292,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         Settings.shared.set(Setting.suggestInvitees, inviteesCheckbox.state == .on)
         SettingsUI.show(calendarMessage, error: nil)
         reloadCalendar()
+    }
+
+    @objc private func calendarLeadChanged() {
+        guard let value = calendarLeadPopup.selectedItem?.representedObject as? Int else { return }
+        // Choosing what is already in force must not turn a default into a
+        // stored setting.
+        guard String(value) != Config.displayValue(for: .calendarPromptMinutes) else { return }
+        do {
+            try Settings.shared.setValue(fromString: String(value), for: .calendarPromptMinutes)
+            reloadCalendar()
+        } catch {
+            SettingsUI.show(calendarLeadMessage, error: String(describing: error))
+        }
     }
 
     @objc private func calendarSourceChanged() {

@@ -153,4 +153,15 @@ import Testing
             mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)
         #expect(CoreAudioHAL.describe(f) == "48000.0Hz/2ch/32bitf/planar/'lpcm'")
     }
+
+    // MARK: SilenceCheck
+
+    @Test func silentCallTrackIsAlertedOnlyWhileThePermissionIsUnproven() {
+        #expect(SilenceCheck.warnsAboutCallAudio(silent: true, heardBefore: false, grantKnownMissing: false))
+        #expect(!SilenceCheck.warnsAboutCallAudio(silent: true, heardBefore: true, grantKnownMissing: false))
+        #expect(SilenceCheck.warnsAboutCallAudio(silent: true, heardBefore: true, grantKnownMissing: true))
+        #expect(!SilenceCheck.warnsAboutCallAudio(silent: false, heardBefore: false, grantKnownMissing: true))
+        #expect(SilenceCheck.heardKey(.taps) == "state.callAudioHeard.taps")
+        #expect(SilenceCheck.heardKey(.sck) == "state.callAudioHeard.sck")
+    }
 }

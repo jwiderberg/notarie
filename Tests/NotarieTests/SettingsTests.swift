@@ -19,6 +19,7 @@ import Testing
     sttLanguageMargin|settings.sttLanguageMargin|STT_LANGUAGE_MARGIN|float
     cloudTranscriptionEnabled|settings.cloudTranscriptionEnabled|-|bool
     calendarSource|settings.calendarSource|-|choice(off,eventkit)
+    calendarPromptMinutes|settings.calendarPromptMinutes|CALENDAR_PROMPT_MINUTES|int
     systemAudioExcludedBundleIDs|settings.systemAudioExcludedBundleIDs|SYSTEM_AUDIO_EXCLUDE_BUNDLES|list
     systemAudioEngine|settings.systemAudioEngine|SYSTEM_AUDIO_ENGINE|choice(taps,sck)
     diarizeEnabled|settings.diarizeEnabled|DIARIZE|bool
@@ -65,7 +66,7 @@ import Testing
 
     @Test func defaultDisplayIsFrozen() {
         let golden = [
-            "(off)", "30", "10", "large-v3", "auto", "en", "0.2", "false", "off",
+            "(off)", "30", "10", "large-v3", "auto", "en", "0.2", "false", "off", "2",
             "(none)", "taps", "true", "(all)", "false", "false", "false", "true", "false", "false", "false", "false", "(unset)",
             "false", "(unset)",
         ]

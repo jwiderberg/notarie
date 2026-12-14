@@ -187,6 +187,8 @@ enum Config {
     /// Auto-stop a recording after this many minutes with both streams
     /// silent (meeting ended / walked away). 0 disables. Default 10.
     static func autoStopSilenceMinutes() -> Int { get(Setting.autoStopSilenceMinutes) }
+    /// Never 0: the poll looks ahead, and a window of nothing offers nothing.
+    static func calendarPromptMinutes() -> Int { max(1, get(Setting.calendarPromptMinutes)) }
 
     /// The operator's own email — used to identify "self" among a meeting's
     /// attendees so a 1:1's other party can name the "Them" speaker. Set

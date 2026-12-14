@@ -205,6 +205,10 @@ enum NumberChoices {
         }
     }
 
+    static func calendarPromptTitle(_ minutes: Int) -> String {
+        minutes == 1 ? "1 minute before" : "\(minutes) minutes before"
+    }
+
     static func autoStopTitle(_ minutes: Int) -> String {
         switch minutes {
         case 0: return "Never"

@@ -114,3 +114,17 @@ enum CaptureSignal {
     /// A sample whose magnitude is above this counts as signal (not silence).
     static let epsilon: Float = 0.0001
 }
+
+/// What the check 15 s into a recording warns about. A silent call track
+/// is normal when nobody on the call has spoken yet, or the meeting is in
+/// the room, so it is worth an alert only while the permission is
+/// unproven: this engine has never recorded call audio on this Mac, or
+/// (ScreenCaptureKit, where macOS can say) the grant is missing now.
+enum SilenceCheck {
+    static func warnsAboutCallAudio(silent: Bool, heardBefore: Bool, grantKnownMissing: Bool) -> Bool {
+        silent && (!heardBefore || grantKnownMissing)
+    }
+
+    /// UserDefaults key: call audio was recorded with this engine once.
+    static func heardKey(_ engine: SystemAudioEngineKind) -> String { "state.callAudioHeard.\(engine.rawValue)" }
+}

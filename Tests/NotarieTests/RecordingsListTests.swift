@@ -96,6 +96,8 @@ import Testing
         #expect(NumberChoices.keepAudioTitle(0) == "Forever")
         #expect(NumberChoices.keepAudioTitle(365) == "1 year")
         #expect(NumberChoices.keepAudioTitle(45) == "45 days")
+        #expect(NumberChoices.calendarPromptTitle(1) == "1 minute before")
+        #expect(NumberChoices.calendarPromptTitle(2) == "2 minutes before")
         #expect(NumberChoices.autoStopTitle(0) == "Never")
         #expect(NumberChoices.autoStopTitle(10) == "10 minutes of silence")
     }

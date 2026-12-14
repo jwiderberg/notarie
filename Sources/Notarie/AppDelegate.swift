@@ -57,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let micZeroAlertSeconds: TimeInterval = 120
     private var systemStallAlerted = false
     private var writerFailureAlerted = false
+    // Call audio was recorded with the engine in use, now or in an earlier
+    // recording: its permission works, so a silent call track is not
+    // alerted about (SilenceCheck).
+    private var callAudioHeard = false
 
     // Guards against two stop paths (manual Stop + external SCStream stop)
     // both calling session.stop() on the same recording, which would
@@ -424,7 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Poll a touch more often than the lead time so a meeting can't slip
         // through between ticks.
         pollCalendar()
-        calendarTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+        calendarTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.pollCalendar() }
         }
     }
@@ -444,7 +448,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { @MainActor in
             let events: [UpcomingEvent]
             do {
-                events = try await EventKitCalendar.upcoming(withinMinutes: 5)
+                events = try await EventKitCalendar.upcoming(withinMinutes: Config.calendarPromptMinutes())
             } catch {
                 calendarLog.error("eventkit calendar poll failed: \(String(describing: error), privacy: .public)")
                 return
@@ -871,6 +875,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             systemStallAlerted = true
             alertStreamStalled(stream: "system audio")
         }
+        if !callAudioHeard, session.systemHasSignal() {
+            callAudioHeard = true
+            UserDefaults.standard.set(true, forKey: SilenceCheck.heardKey(session.systemAudioEngineKind()))
+        }
         if !writerFailureAlerted, session.systemWriterFailed() || session.micWriteErrors() > 0 {
             writerFailureAlerted = true
             alertWriterFailure(stream: session.systemWriterFailed() ? "system audio" : "microphone")
@@ -1015,6 +1023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             micZeroAlerted = false
             systemStallAlerted = false
             writerFailureAlerted = false
+            callAudioHeard = UserDefaults.standard.bool(forKey: SilenceCheck.heardKey(session.systemAudioEngineKind()))
             refreshStatusItem()
             schedulePreflightCheck()
         } catch {
@@ -1038,8 +1047,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    /// A few seconds into a recording, warn if a stream has captured only
-    /// silence — the broken-capture signature (e.g. the 36-min meeting whose
+    /// A few seconds into a recording, warn if the microphone has captured
+    /// only silence, or the call track has while its permission is unproven
+    /// (SilenceCheck) — the broken-capture signature (e.g. the 36-min meeting whose
     /// system stream was 396 MB of zeros). Catches it in seconds instead of
     /// after the meeting; recording keeps going unless the user stops.
     private func schedulePreflightCheck() {
@@ -1048,7 +1058,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard session.isRunning else { return }
             var silent: [String] = []
             let micSilent = !session.micHasSignal()
-            let systemSilent = !session.systemHasSignal()
+            let engine = session.systemAudioEngineKind()
+            let systemSilent = SilenceCheck.warnsAboutCallAudio(
+                silent: !session.systemHasSignal(), heardBefore: callAudioHeard,
+                grantKnownMissing: engine == .sck && !CGPreflightScreenCaptureAccess())
             if micSilent { silent.append("microphone audio") }
             if systemSilent { silent.append("call audio") }
             guard !silent.isEmpty else { return }
@@ -1070,7 +1083,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             let alert = NSAlert()
             alert.messageText = "No \(which) detected"
-            alert.informativeText = "Notarie hasn't detected any \(which) after 15 seconds. Check \(checks.joined(separator: " and ")). You can keep recording or stop and try again."
+            let expected = systemSilent ? " No call audio is expected if nobody on the call has spoken yet; once Notarie has recorded call audio, it stops asking about it." : ""
+            alert.informativeText = "Notarie hasn't detected any \(which) after 15 seconds. Check \(checks.joined(separator: " and ")).\(expected) You can keep recording or stop and try again."
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Keep Recording")
             alert.addButton(withTitle: "Stop")

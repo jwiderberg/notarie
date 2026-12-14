@@ -71,6 +71,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case sttLanguageMargin
     case cloudTranscriptionEnabled
     case calendarSource
+    case calendarPromptMinutes
     case systemAudioExcludedBundleIDs
     case systemAudioEngine
     case diarizeEnabled
@@ -104,6 +105,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .sttLanguageMargin: return AnySettingSpec(Setting.sttLanguageMargin)
         case .cloudTranscriptionEnabled: return AnySettingSpec(Setting.cloudTranscriptionEnabled)
         case .calendarSource: return AnySettingSpec(Setting.calendarSource)
+        case .calendarPromptMinutes: return AnySettingSpec(Setting.calendarPromptMinutes)
         case .systemAudioExcludedBundleIDs: return AnySettingSpec(Setting.systemAudioExcludedBundleIDs)
         case .systemAudioEngine: return AnySettingSpec(Setting.systemAudioEngine)
         case .diarizeEnabled: return AnySettingSpec(Setting.diarizeEnabled)
@@ -302,6 +304,9 @@ enum Setting {
     /// No calendar until the user picks one (setup step 4 or Settings ›
     /// Calendar): the macOS prompt for calendar access should follow a
     /// choice, not a launch.
+    static let calendarPromptMinutes: SettingSpec<Int> = .count(
+        .calendarPromptMinutes, env: "CALENDAR_PROMPT_MINUTES", default: 2,
+        "Minutes before a meeting that Notarie offers to record it (at least 1).")
     static let calendarSource: SettingSpec<CalendarSource> = .choice(
         .calendarSource, env: nil, default: .off,
         "Where upcoming meetings come from: off, or eventkit (the macOS Calendar app's accounts).")

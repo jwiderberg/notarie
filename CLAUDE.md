@@ -473,7 +473,19 @@ of a meeting while the menubar keeps saying "recording". The rules:
   step 1 requires a transcripts folder and suggests
   `~/Notarie Transcripts`, outside Documents so background scripts can read it; "Run Setup Again" in General; the
   calendar poll starts only after Finish), `CalendarEventKit`
-  (`settings.calendarSource` off|eventkit).
+  (`settings.calendarSource` off|eventkit; the offer to record comes
+  `calendarPromptMinutes` / `CALENDAR_PROMPT_MINUTES` before the start,
+  default 2, never under 1, and the poll runs every 30 s).
+- **Silent-track check** (`schedulePreflightCheck`, `SilenceCheck` in
+  CaptureSupport.swift): 15 s into a recording a silent microphone is
+  alerted about, and a silent call track only while its permission is
+  unproven: the engine in use has never recorded call audio on this Mac
+  (`state.callAudioHeard.<engine>` in UserDefaults, set the first time the
+  system track has signal), or with `sck` the Screen Recording grant is
+  missing. A call nobody has spoken in yet and a meeting in the room are
+  silent too, so alerting every time taught people to dismiss it. Known
+  gap: a System Audio Recording grant taken away later is no longer
+  alerted about; the menu bar's call level bar stays flat.
 - **Distribution:** `scripts/install.sh` (build from source, local signing
   identity after an explicit yes, copy to /Applications, prints the usage
   strings from Info.plist; `--dry-run`) and `scripts/uninstall.sh` (asks per

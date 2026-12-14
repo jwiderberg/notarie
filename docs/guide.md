@@ -142,8 +142,9 @@ If one calendar is a copy of another, such as an Exchange calendar that
 mirrors your Gmail, leave the copy unticked; a meeting found in two ticked
 calendars is counted once anyway.
 
-About five minutes before a meeting with a Zoom, Meet or Teams link, Notarie
-asks whether to record it. Other events can be picked when you start a
+Two minutes before a meeting with a Zoom, Meet or Teams link, Notarie
+asks whether to record it. Settings › Calendar › Offer changes how long
+before. Other events can be picked when you start a
 recording from the menu. A recording started from an event takes its title
 and guest list. Meetings you declined, all-day events and cancelled events
 are left out, and rooms and mailing lists don't count as guests. If you are
@@ -373,7 +374,7 @@ Notarie. Settings › Permissions shows where each one stands.
 | Permission | Used for | Without it |
 | --- | --- | --- |
 | Microphone | Your side of the meeting. | Nothing can be recorded. |
-| System Audio Recording | The call's audio when "Record the call with" is System Audio Recording, the default. | Your side is recorded, the other side is silent. Notarie warns when a track is silent after 15 seconds. |
+| System Audio Recording | The call's audio when "Record the call with" is System Audio Recording, the default. | Your side is recorded, the other side is silent. Notarie warns when the call is silent 15 seconds into a recording, until it has recorded call audio once. After that a silent call is taken as nobody speaking yet, and there is no warning. |
 | Screen Recording, only when "Record the call with" is Screen Recording | The call's audio. | The recording doesn't start. |
 | Screen Recording, only with "Read names from the call window" | A screenshot of the meeting window every 2 seconds, read on the Mac. | Voices keep their letters. |
 | Calendars, optional | The prompt before meetings and names from invites. | No prompts; start recordings from the menu. |
