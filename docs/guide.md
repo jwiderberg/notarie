@@ -33,7 +33,7 @@ Control-Option-Command-R (⌃⌥⌘R) starts a recording from any app, named aft
 the date and time, and stops it again. A plain click on the red dot hides the
 timer and bars while you share your screen; another click brings them back.
 
-<p align="center"><img src="images/menu.png" width="280" alt="Notarie's menu: Start Recording, Quick Recording, the three most recent recordings, Show All Recordings, Import Voice Memos, Transcribe Audio File, Settings and Quit"></p>
+<p align="center"><img src="images/menu.png" width="280" alt="Notarie's menu: Start Recording, Quick Recording, the three most recent recordings, Show All Recordings, Import Voice Memos, Transcribe Audio File, Settings and Quit"><br><sub><em>The menu, from the Notarie icon in the menu bar</em></sub></p>
 
 When the recording stops, Notarie transcribes it. An hour-long meeting takes
 a few minutes. The first time takes longer because the speech models are
@@ -81,13 +81,13 @@ The letters are then replaced by names from four sources:
   speaks at the same times keeps its name. Transcripts made before version 0.4
   need Transcribe Again before their voices can be named.
 
-  <p align="center"><img src="images/recordings.png" width="720" alt="The Recordings window: recordings listed by day on the left; on the right the chosen recording with its actions and its speakers, each with a play button and a name field"></p>
+  <p align="center"><img src="images/recordings.png" width="720" alt="The Recordings window: recordings listed by day on the left; on the right the chosen recording with its actions and its speakers, each with a play button and a name field"><br><sub><em>The Recordings window, with a recording and its speakers</em></sub></p>
 
 - Voice recognition. Notarie remembers the voices you name and recognises
   them in later recordings. Turn it on with "Recognise voices from earlier
   recordings" in Settings › Speakers.
 
-<p align="center"><img src="images/voices.png" width="560" alt="The Voices window: two clips to compare with the question whether they are the same person, the answers Not Sure, Different People and Same Person, and the list of people below"></p>
+<p align="center"><img src="images/voices.png" width="560" alt="The Voices window: two clips to compare with the question whether they are the same person, the answers Not Sure, Different People and Same Person, and the list of people below"><br><sub><em>The Voices window, asking whether two voices are the same person</em></sub></p>
 
 ### How voice recognition works
 
@@ -171,7 +171,7 @@ models, or to use one language for a recording, open the recording in the
 Recordings window and choose Transcribe Again…, as long as its audio is still
 kept.
 
-<p align="center"><img src="images/transcribe-again.png" width="450" alt="The Transcribe Again sheet over the Recordings window, with a model menu and a language menu"></p>
+<p align="center"><img src="images/transcribe-again.png" width="450" alt="The Transcribe Again sheet over the Recordings window, with a model menu and a language menu"><br><sub><em>The Transcribe Again sheet in the Recordings window</em></sub></p>
 
 ## Your transcripts
 
@@ -420,7 +420,7 @@ background, and the list updates as memos arrive.
 
 ## Settings
 
-<p align="center"><img src="images/settings.png" width="540" alt="The Settings window on its Transcription tab: model, language, your languages, Voice Memos and the call audio settings"></p>
+<p align="center"><img src="images/settings.png" width="540" alt="The Settings window on its Transcription tab: model, language, your languages, Voice Memos and the call audio settings"><br><sub><em>Settings, on the Transcription tab</em></sub></p>
 
 Settings are changed in the app (menu bar › Settings…). Developers can also
 change them from Terminal; see [Settings from the command line](development.md#settings-from-the-command-line).

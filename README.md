@@ -78,14 +78,14 @@ the meeting from your calendar or type a name. To stop, Option-click the red
 dot and choose Stop Recording. ⌃⌥⌘R starts and stops a recording from any
 app.
 
-<p align="center"><img src="docs/images/menu.png" width="280" alt="Notarie's menu: Start Recording, Quick Recording, the three most recent recordings, Show All Recordings, Import Voice Memos, Transcribe Audio File, Settings and Quit"></p>
+<p align="center"><img src="docs/images/menu.png" width="280" alt="Notarie's menu: Start Recording, Quick Recording, the three most recent recordings, Show All Recordings, Import Voice Memos, Transcribe Audio File, Settings and Quit"><br><sub><em>The menu, from the Notarie icon in the menu bar</em></sub></p>
 
 When the recording stops, Notarie transcribes it. An hour-long meeting takes
 a few minutes. The transcript is saved in your chosen folder. The recording
 also appears under Recent in the menu. Click it to open the Recordings
 window, where you can name speakers or transcribe it again.
 
-<p align="center"><img src="docs/images/recordings.png" width="720" alt="The Recordings window: recordings listed by day on the left; on the right the chosen recording with Open Transcript, Transcribe Again and Show in Finder, and its speakers with a play button and a name field each"></p>
+<p align="center"><img src="docs/images/recordings.png" width="720" alt="The Recordings window: recordings listed by day on the left; on the right the chosen recording with Open Transcript, Transcribe Again and Show in Finder, and its speakers with a play button and a name field each"><br><sub><em>The Recordings window, with a recording and its speakers</em></sub></p>
 
 Tell the people in the meeting that you are recording. In many places the law
 requires their consent.
