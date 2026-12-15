@@ -827,7 +827,7 @@ if CommandLine.arguments.contains("--voice-windows") {
             recording("e", "Budget review with a rather long title that will not fit in the list", hoursAgo: 24 * 20, minutes: 40, .failed, "couldn't be saved to Notes"),
         ] },
         speakers: { _ in RecordingSpeakers(generation: results.generation, voices: voiceList,
-                                           suggestions: ["Anna Berg", "Robert Andersson", "Sam Lee"], events: ["Product sync"]) },
+                                           suggestions: ["Anna Berg", "Robert Andersson", "Sam Lee", "Christina Lindqvist", "Mohammed Al Farsi"], events: ["Product sync"]) },
         models: { _ in (TranscriptionModel.allCases.filter { $0.engine == .whisperKit }, .largeV3) },
         openTranscript: { print("open \($0)") },
         showInFinder: { print("finder \($0 ?? "all")") },

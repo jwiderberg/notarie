@@ -424,7 +424,13 @@ final class RecordingsWindowController: NSWindowController, NSWindowDelegate, NS
         let offered = found.suggestions.prefix(5)
         if !offered.isEmpty {
             let chips = offered.map { name in SettingsUI.chip(name) { [weak self] in self?.use(name) } }
-            views.append(SettingsUI.hstack([SettingsUI.note("Suggestions:")] + chips, spacing: 6))
+            let label = NSTextField(labelWithString: "Suggestions:")
+            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.textColor = .secondaryLabelColor
+            label.setContentCompressionResistancePriority(.required, for: .horizontal)
+            // Five long names are wider than the pane: they go on to a
+            // second line instead of squeezing the label.
+            views.append(SettingsUI.vstack(Self.lines([label] + chips, width: Self.detailWidth, spacing: 6)))
         }
         // So a wrong match is easy to see.
         if !found.events.isEmpty {
@@ -442,6 +448,24 @@ final class RecordingsWindowController: NSWindowController, NSWindowDelegate, NS
         buttons.widthAnchor.constraint(equalToConstant: Self.detailWidth).isActive = true
         views.append(buttons)
         return views
+    }
+
+    /// The views in as many left-aligned lines as it takes to keep each
+    /// line within the width.
+    private static func lines(_ views: [NSView], width: CGFloat, spacing: CGFloat) -> [NSView] {
+        var lines: [[NSView]] = []
+        var used: CGFloat = 0
+        for view in views {
+            let needed = view.fittingSize.width
+            if let last = lines.last, !last.isEmpty, used + spacing + needed <= width {
+                lines[lines.count - 1].append(view)
+                used += spacing + needed
+            } else {
+                lines.append([view])
+                used = needed
+            }
+        }
+        return lines.map { SettingsUI.hstack($0, spacing: spacing) }
     }
 
     /// A suggestion goes into the field the user was in, else the first
