@@ -149,6 +149,28 @@ part of Notarie.app so macOS uses Notarie's audio permission. Run it with:
 Test any change to the capture code with a real run while you switch the
 default input or output device. `CLAUDE.md` holds the engineering rules.
 
+### Comparing speech-to-text models
+
+`scripts/stt-bench.py` runs several models over the same audio and reports
+word and character error rates and speed. An engine is a command that prints
+a transcript, listed in `scripts/stt-bench.engines.json`, so trying a new
+model means adding one entry there. The script needs only Python 3.
+
+```sh
+bash scripts/stt-bench-setup.sh                            # builds and downloads the engines, about 8 GB in ~/Library/Caches/notarie-stt-bench
+python3 scripts/stt-bench.py engines                       # what is defined and what is missing
+python3 scripts/stt-bench.py fleurs ar_eg 25 ~/stt/fleurs  # public clips with references (FLEURS), levelled with ffmpeg
+python3 scripts/stt-bench.py run ~/stt/fleurs --out ~/stt/out --engines whisper-large-v3,cohere-2.0
+```
+
+A clips folder holds audio files; `<name>.txt` beside one is what was really
+said and `<name>.lang` its language code. A clip without a reference is
+compared with the baseline engine, which shows disagreement and not error.
+Each engine's text is kept in the output folder and not run again, so a model
+added later runs alone. Keep clips of real meetings and their reports outside
+the repository. The Whisper engines run Notarie's own `--transcribe`, so they
+include its language choice and its skipping of windows without speech.
+
 Continuous integration (`.github/workflows/ci.yml`) builds the package, runs
 `swift test`, `--cleanup-test` and `--self-test`, and checks the shell
 scripts with syntax checks and dry runs. It downloads no models and needs no

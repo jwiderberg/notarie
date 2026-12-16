@@ -115,6 +115,13 @@ ScreenCaptureKit engine launch it like the tap test:
 open -W -n -g --stdout /tmp/sys.log --stderr /tmp/sys.log --env SYSTEM_AUDIO_ENGINE=sck .build/Notarie.app --args --system-test 30 /tmp/sys.caf
 ```
 
+Comparing STT models (`scripts/stt-bench.py`, engines in
+`scripts/stt-bench.engines.json`, setup in `scripts/stt-bench-setup.sh`;
+docs/development.md): an engine is a command that prints a transcript, so a
+new model is one JSON entry. The Whisper engines use a release build with
+harnesses in `~/Library/Caches/notarie-stt-bench/notarie-build`, never
+`.build/release`. Clips of real meetings and reports stay out of the repo.
+
 `--tap-test <seconds> <out.caf>` exercises the process tap (signal, midpoint
 kill, output switch, no leaked taps/aggregate devices). The System Audio
 Recording grant is charged to the RESPONSIBLE process, so launch it through

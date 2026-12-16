@@ -1,0 +1,32 @@
+{
+  "_about": "Engines for scripts/stt-bench.py. An engine is a command that prints a transcript. In cmd, env and needs: {audio} the clip, {language} its code or auto, {languages} its code or the --languages candidates, {repo} this repository, {cache} ~/Library/Caches/notarie-stt-bench. text_line keeps only matching stdout lines (group 1 is the text); skip_line drops matching ones; strip removes what matches inside a line. needs lists what must exist.",
+
+  "whisper-large-v3": {
+    "about": "What Notarie ships: WhisperKit Large v3 through `notarie --transcribe` (a release build with harnesses, see docs/development.md).",
+    "needs": ["{cache}/notarie-build/release/notarie"],
+    "cmd": ["{cache}/notarie-build/release/notarie", "--transcribe", "{audio}", "--model", "large-v3"],
+    "env": {"STT_LANGUAGE": "auto", "STT_LANGUAGES": "{languages}"},
+    "text_line": "^\\[\\s*[\\d.]+ → \\s*[\\d.]+\\] (.*)$",
+    "strip": "<\\|[^|]*\\|>"
+  },
+  "whisper-large-v3-turbo": {
+    "about": "WhisperKit Large v3 Turbo through `notarie --transcribe`.",
+    "needs": ["{cache}/notarie-build/release/notarie"],
+    "cmd": ["{cache}/notarie-build/release/notarie", "--transcribe", "{audio}", "--model", "large-v3_turbo"],
+    "env": {"STT_LANGUAGE": "auto", "STT_LANGUAGES": "{languages}"},
+    "text_line": "^\\[\\s*[\\d.]+ → \\s*[\\d.]+\\] (.*)$",
+    "strip": "<\\|[^|]*\\|>"
+  },
+  "cohere-2.0": {
+    "about": "Cohere Transcribe 2.0 (2B, FP16 Core ML) through FluidAudio's CLI, v0.18.7 or newer, built in {cache}/FluidAudio; models from FluidInference/cohere-transcribe-2.0-coreml.",
+    "needs": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "{cache}/models/cohere-2.0/f16"],
+    "cmd": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "cohere-transcribe", "{audio}", "--model", "2.0",
+            "--model-dir", "{cache}/models/cohere-2.0/f16", "--language", "{language}", "--no-word-timestamps"]
+  },
+  "cohere-2.0-nano": {
+    "about": "Cohere Transcribe 2.0 Nano (450M, INT8 encoder) through FluidAudio's CLI; models from FluidInference/cohere-transcribe-2.0-nano-coreml.",
+    "needs": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "{cache}/models/cohere-2.0-nano/q8"],
+    "cmd": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "cohere-transcribe", "{audio}", "--model", "2.0-nano",
+            "--model-dir", "{cache}/models/cohere-2.0-nano/q8", "--language", "{language}", "--no-word-timestamps"]
+  }
+}
