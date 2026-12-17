@@ -1,5 +1,13 @@
 # Notarie
 
+<p>
+  <a href="https://github.com/jwiderberg/notarie/releases/latest"><img src="https://img.shields.io/github/v/release/jwiderberg/notarie?style=flat-square&label=release&color=171717" alt="Latest release"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/macOS-15+-171717?style=flat-square&logo=apple&logoColor=white" alt="macOS 15 or later"></a>
+  <a href="docs/development.md"><img src="https://img.shields.io/badge/Swift-6.2-171717?style=flat-square&logo=swift&logoColor=white" alt="Swift 6.2"></a>
+  <a href="#transcription"><img src="https://img.shields.io/badge/transcribes-on_your_Mac-171717?style=flat-square" alt="Transcribes on your Mac"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-171717?style=flat-square" alt="MIT license"></a>
+</p>
+
 Notarie is a free, open-source menu bar app. It records any online meeting
 (Zoom, Teams, Meet, Webex, Slack, FaceTime or a call in a browser),
 transcribes it on your Mac with Whisper, labels the speakers and saves the
