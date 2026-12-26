@@ -8,6 +8,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-171717?style=flat-square" alt="MIT license"></a>
 </p>
 
+<p align="center"><img src="docs/images/hero.png" width="860" alt="Notarie: every meeting becomes a plain Markdown file on your Mac, with the speakers named. Beside it, a transcript file called 2026-12-17 1400 Weekly planning.md with lines from Me, Anna Berg and Sam Lee."></p>
+
 Notarie is a free, open-source menu bar app. It records any online meeting
 (Zoom, Teams, Meet, Webex, Slack, FaceTime or a call in a browser),
 transcribes it on your Mac with Whisper, labels the speakers and saves the
