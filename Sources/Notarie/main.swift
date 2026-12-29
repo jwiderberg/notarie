@@ -102,6 +102,27 @@ if let idx = CommandLine.arguments.firstIndex(of: "--settings") {
     exit(0)
 }
 
+// Speech to text for other programs on this Mac; also in release builds
+// (FileTranscription.swift has the contract).
+if CommandLine.arguments.contains(FileTranscription.flag) {
+    let parsed = FileTranscription.parse(Array(CommandLine.arguments.dropFirst()), storedModel: Config.get(Setting.defaultModel)) {
+        var lines: [String] = []
+        while let line = readLine() { lines.append(line) }
+        return lines
+    }
+    switch parsed {
+    case .failure(let error):
+        FileHandle.standardError.write(Data("notarie: \(error.message)\n".utf8))
+        exit(FileTranscription.Status.usage.rawValue)
+    case .success(let request):
+        Task {
+            let status = await FileTranscription.run(request)
+            exit(status.rawValue)
+        }
+        dispatchMain()
+    }
+}
+
 // Dev smoke harness: transcribe an audio file from the shell, no menubar
 // UI and no TCC (transcription needs neither). Useful for exercising an
 // STT engine end-to-end, especially the cloud path.

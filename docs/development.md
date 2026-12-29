@@ -131,8 +131,15 @@ Most of these command-line harnesses need no macOS permissions:
 exceptions and need Full Disk Access.
 
 A release build, the one people download or install with `scripts/install.sh`,
-accepts only `--version`, `--harnesses`, `--settings`, `--cleanup-test` and
-`--self-test`; `--harnesses` prints whether the others are compiled in.
+accepts only `--version`, `--harnesses`, `--settings`, `--cleanup-test`,
+`--self-test` and `--transcribe-file`; `--harnesses` prints whether the
+others are compiled in. `--transcribe-file <audio-file>… [--model <id>]
+[--language <code>|auto] [--json]` is no harness: it is how other programs
+on the Mac use Notarie's speech-to-text ([guide](guide.md#transcribing-files-from-your-own-scripts)).
+It only reads the files it is given, refuses the cloud model, never
+downloads a model and writes nothing but its output; the contract is at the
+top of `FileTranscription.swift`. `--model`, `--language` and `--json` are
+accepted in a release build only beside it.
 The other harnesses act with Notarie's permissions and show nothing in the
 menu bar, so in an installed copy any program running as you could use them.
 Build the bundle with `HARNESSES=1 bash scripts/make-app.sh` to get them in

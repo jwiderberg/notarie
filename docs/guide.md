@@ -333,6 +333,38 @@ files can use your transcripts. For your own scripts, the JSON file beside
 each transcript (see [Your transcripts](#your-transcripts)) has each line's
 speaker and times.
 
+### Transcribing files from your own scripts
+
+The installed app can turn audio files into text for another program on
+your Mac, such as a script that archives voice notes:
+
+```sh
+/Applications/Notarie.app/Contents/MacOS/notarie --transcribe-file note.opus
+```
+
+It prints the text and leaves nothing in Notarie: no recording, no
+transcript file, nothing in the menu or the Recordings window. It runs on
+your Mac only and never uses OpenAI.
+
+- Give it several files, or `-` to read file names from standard input, and
+  the model is loaded once for all of them. Loading takes about ten seconds.
+- `--json` prints one line of JSON per file, with the text, the language,
+  the length and each line's times.
+- `--model large-v3_turbo` chooses a model; without it the one in Settings
+  is used. The model must already be downloaded, which happens the first
+  time the app transcribes with it.
+- `--language sv` fixes the language. `--language auto` detects it among the
+  languages in Settings › Transcription; audio in another language comes
+  out wrong, so add the languages you need there, or set `STT_LANGUAGES`
+  (for example `STT_LANGUAGES=en,sv,ar`) for the call.
+- While Notarie is recording or transcribing a meeting it does nothing and
+  exits with status 75, so the script can try again later. A running app
+  older than this command is not noticed.
+
+Exit status: 0 when every file was transcribed, 64 wrong usage, 65 not an
+audio file, 66 file missing or unreadable, 69 model not downloaded, 70
+transcription failed, 75 busy. One bad file does not stop the others.
+
 ## Privacy
 
 Audio, transcripts and calendar data stay on your Mac. The only exception is

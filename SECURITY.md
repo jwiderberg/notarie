@@ -38,9 +38,13 @@ borrow the app's microphone and recording permissions or read its key:
   re-sign a modified copy. This reduces the ways the key can be misused but
   does not rule them out; see "What we do not protect against".
 - The OpenAI key is stored as a keychain item.
-- A downloaded or installed build accepts only a few harmless command-line
-  flags (`--version`, `--harnesses`, `--settings`, `--cleanup-test`,
-  `--self-test`). The developer test commands that record, capture the
+- A downloaded or installed build accepts only a few command-line flags
+  (`--version`, `--harnesses`, `--settings`, `--cleanup-test`, `--self-test`
+  and `--transcribe-file`). `--transcribe-file` turns audio files it is
+  given into text on this Mac: it refuses the OpenAI model, downloads
+  nothing, reads no key and writes only to its standard output. Any program
+  running as you can use it, as it could run a speech model of its own. The
+  developer test commands that record, capture the
   meeting window, read the calendar or Voice Memos, or call OpenAI are left
   out when the binary is compiled, so another program can't start one with
   `open Notarie.app --args …` and use Notarie's permissions without the menu

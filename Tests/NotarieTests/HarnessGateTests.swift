@@ -23,6 +23,19 @@ struct HarnessGateTests {
         }
     }
 
+    @Test("a release build takes --transcribe-file and its options, and those options only beside it")
+    func releaseAllowsFileTranscription() {
+        #expect(HarnessGate.refusedFlag(in: [exe, "--transcribe-file", "a.opus"], harnessesCompiledIn: false) == nil)
+        #expect(HarnessGate.refusedFlag(in: [exe, "--transcribe-file", "a.opus", "b.m4a", "--model", "large-v3_turbo",
+                                             "--language", "sv", "--json"], harnessesCompiledIn: false) == nil)
+        #expect(HarnessGate.refusedFlag(in: [exe, "--model", "large-v3"], harnessesCompiledIn: false) == "--model")
+        #expect(HarnessGate.refusedFlag(in: [exe, "--settings", "--json"], harnessesCompiledIn: false) == "--json")
+        #expect(HarnessGate.refusedFlag(in: [exe, "--transcribe-file", "a.opus", "--retranscribe", "slug"],
+                                        harnessesCompiledIn: false) == "--retranscribe")
+        #expect(HarnessGate.refusedFlag(in: [exe, "--transcribe-file", "a.opus", "--import-file", "a.opus"],
+                                        harnessesCompiledIn: false) == "--import-file")
+    }
+
     @Test("a disallowed flag anywhere is refused, even after an allowed one")
     func refusedAnywhere() {
         #expect(HarnessGate.refusedFlag(in: [exe, "--settings", "--mic-test"], harnessesCompiledIn: false) == "--mic-test")

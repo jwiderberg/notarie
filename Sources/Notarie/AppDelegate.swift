@@ -659,6 +659,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshStatusItem() {
+        // Every change of state comes through here, so this is where
+        // `--transcribe-file` learns to stay away (ActivityLock.swift).
+        ActivityLock.shared.set(busy: session.isRunning || isTranscribing || transcribeChain != nil)
         let menu = makeMenu()
         guard let button = statusItem.button else {
             statusItem.menu = menu

@@ -50,7 +50,7 @@ module). CI runs `swift test` directly. Suites: Smoke, Lifecycle,
 TranscriptBuilder (fixtures in `TranscriptBuilderFixtures.swift`, shared
 with `--cleanup-test`), TranscriberWindow, CaptureSupport, Settings
 (+ SettingsParser, serialized because it sets environment variables),
-PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate. Add tests with any logic
+PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock. Add tests with any logic
 change.
 
 Requires Swift 6.2+ (Xcode 26, which runs on macOS 15.6+) to build; the app
@@ -68,7 +68,7 @@ local build does not prove the CI build.
 ## Harnesses
 
 Release builds refuse every flag except `--version`, `--harnesses`,
-`--settings`, `--cleanup-test` and `--self-test` (`HarnessGate`, decided at compile time):
+`--settings`, `--cleanup-test`, `--self-test` and `--transcribe-file` (`HarnessGate`, decided at compile time):
 inside an installed bundle a harness records, screenshots, reads the
 calendar or Voice Memos, or spends the OpenAI key with Notarie's grants and
 no menubar sign, for any process that runs `open -n -g Notarie.app --args …`.
@@ -114,6 +114,19 @@ ScreenCaptureKit engine launch it like the tap test:
 ```sh
 open -W -n -g --stdout /tmp/sys.log --stderr /tmp/sys.log --env SYSTEM_AUDIO_ENGINE=sck .build/Notarie.app --args --system-test 30 /tmp/sys.caf
 ```
+
+`--transcribe-file <audio-file>… [--model <id>] [--language <code>|auto] [--json]`
+(FileTranscription.swift, which states the contract) is the one command
+other programs may use in a release build: text to stdout, `-` reads paths
+from stdin, one model load per call. Keep it unable to do harm from an
+installed bundle: local models only (a cloud `--model` is a usage error,
+whatever Settings says), no model download (exit 69), no Keychain, no
+outbox slot, transcript, delivery or voice sample. Its options are let
+through the gate only beside it. It stops with exit 75 while the app is
+recording or transcribing: the app holds a flock on `outbox/.busy`
+(`ActivityLock`, set from `refreshStatusItem`) and the command only tries
+it. The exit codes and JSON keys are frozen by tests; add keys, never
+change their meaning.
 
 Comparing STT models (`scripts/stt-bench.py`, engines in
 `scripts/stt-bench.engines.json`, setup in `scripts/stt-bench-setup.sh`;
