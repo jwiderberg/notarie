@@ -2,10 +2,12 @@
 // Reads the call window while a recording runs (Settings › Speakers ›
 // "Read names from the call window"; READ_CALL_WINDOW).
 //
-// Every 2 seconds: find the call window (again every 10 s, or after a
-// failed capture, since the meeting window can change), take a screenshot,
-// read it (CallFrameReader) and append the derived CallFrame to the slot's
-// call.jsonl. The screenshot itself is dropped at once. Frames with nothing
+// Every 2 seconds: find the call window, take a screenshot, read it
+// (CallFrameReader) and append the derived CallFrame to the slot's
+// call.jsonl. The window is looked for before every screenshot, not kept
+// from an earlier look: a browser window is the call only while the call's
+// tab is in front, and a screenshot taken after a switch to another tab
+// would put that tab's words in the file. The screenshot itself is dropped at once. Frames with nothing
 // on them aren't written. A tick that runs long (OCR on a big window takes
 // about a second) just delays the next one.
 //
@@ -13,7 +15,8 @@
 // last look, the automatic pick ticked; picking another window reads that
 // one for the rest of the recording (while it exists; when it closes the
 // automatic pick is read again), and "Don't Read a Window" stops reading.
-// The pick is not saved.
+// A picked browser window is read only while it shows the tab it showed
+// when picked. The pick is not saved.
 //
 // Best-effort throughout: no window, no grant or a failed read costs a
 // frame, never the recording.
@@ -34,17 +37,18 @@ enum CallWindowSelection: Equatable, Sendable {
 
 final class CallObserver: @unchecked Sendable {
     static let interval: Double = 2
-    static let refindInterval: Double = 10
 
     struct State: Sendable {
         var selection: CallWindowSelection = .automatic
+        /// The title the picked window had when it was picked (nil until
+        /// the next look when the menu's list didn't have it).
+        var pickedTitle: String?
         /// The windows of the last look, for the menu.
         var candidates: [CallWindowCandidate] = []
         /// The best match of the last look.
         var automatic: CGWindowID?
         /// The window being read.
         var reading: CGWindowID?
-        var refindNow = false
     }
 
     private let url: URL
@@ -56,9 +60,12 @@ final class CallObserver: @unchecked Sendable {
 
     /// From the menu: read this window, the automatic pick, or none.
     func select(_ selection: CallWindowSelection) {
-        state.withLock {
-            $0.selection = selection
-            $0.refindNow = true
+        state.withLock { s in
+            s.selection = selection
+            s.pickedTitle = nil
+            if case .window(let id) = selection {
+                s.pickedTitle = s.candidates.first(where: { $0.id == id })?.title
+            }
         }
         let described: String
         switch selection {
@@ -101,7 +108,6 @@ final class CallObserver: @unchecked Sendable {
         _ = try? handle.seekToEnd()
 
         var choice: CallWindowChoice?
-        var lastFind = Date.distantPast
         var written = 0, failures = 0
         var apps = Set<String>()
         var reportedMissing = false
@@ -110,21 +116,31 @@ final class CallObserver: @unchecked Sendable {
         var rejectedLogs = 0
         while !Task.isCancelled {
             let tick = Date()
-            let selection = state.withLock { s -> CallWindowSelection in
-                let current = s.selection
-                if s.refindNow { s.refindNow = false; lastFind = .distantPast }
-                return current
-            }
-            if choice == nil || tick.timeIntervalSince(lastFind) >= Self.refindInterval {
+            let (selection, pickedTitle) = state.withLock { ($0.selection, $0.pickedTitle) }
+            do {
                 do {
                     var selected: CGWindowID?
                     if case .window(let id) = selection { selected = id }
                     let search = try await CallWindowLocator.search(titleOverride: titleOverride, selected: selected)
                     choice = selection == .none ? nil : search.choice
+                    // A picked browser window that now shows another tab is
+                    // not read (and not replaced by the automatic pick: the
+                    // user chose it); it is read again when the tab is back.
+                    var rememberTitle: String?
+                    if let found = choice, found.window.windowID == selected {
+                        if let pickedTitle {
+                            if !CallWindowMatcher.pickStillShows(bundleID: found.bundleID, pickedTitle: pickedTitle, currentTitle: found.title) {
+                                choice = nil
+                            }
+                        } else {
+                            rememberTitle = found.title
+                        }
+                    }
                     state.withLock {
                         $0.candidates = search.candidates
                         $0.automatic = search.automatic
                         $0.reading = choice?.window.windowID
+                        if let rememberTitle, $0.selection == selection { $0.pickedTitle = rememberTitle }
                     }
                     // While nothing matches, name the windows passed over and
                     // the apps playing audio (when they change, at most 20
@@ -153,7 +169,6 @@ final class CallObserver: @unchecked Sendable {
                     callLog.notice("call window: \(found.app, privacy: .public) (\(found.bundleID, privacy: .public))")
                     foundTitle = found.title
                 }
-                lastFind = tick
             }
             if let current = choice {
                 do {

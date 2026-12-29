@@ -68,6 +68,20 @@ import Testing
 
     // MARK: labels
 
+    @Test("a picked browser window is the pick only while its tab is in front; a call app's window always")
+    func aPickedBrowserWindowFollowsItsTab() {
+        let chrome = "com.google.Chrome"
+        #expect(CallWindowMatcher.pickStillShows(bundleID: chrome, pickedTitle: "Weekly planning – Whereby", currentTitle: "Weekly planning – Whereby"))
+        #expect(!CallWindowMatcher.pickStillShows(bundleID: chrome, pickedTitle: "Weekly planning – Whereby", currentTitle: "Inbox (3) – Mail"))
+        #expect(CallWindowMatcher.pickStillShows(bundleID: chrome, pickedTitle: "Call | Anna | Microsoft Teams", currentTitle: "(2) Call | Anna | Microsoft Teams"))
+        #expect(!CallWindowMatcher.pickStillShows(bundleID: chrome + ".app.abc", pickedTitle: "Standup", currentTitle: "Calendar"))
+        #expect(CallWindowMatcher.pickStillShows(bundleID: "us.zoom.xos", pickedTitle: "Zoom Meeting", currentTitle: "Zoom"))
+        // The automatic pick is made again before every screenshot, so a
+        // browser on another tab is simply no call window.
+        #expect(CallWindowMatcher.classify(bundleID: chrome, title: "Meet – abc-defg-hij") == "Meet")
+        #expect(CallWindowMatcher.classify(bundleID: chrome, title: "Inbox (3) – Mail", playingAudio: true) == nil)
+    }
+
     @Test func nameLabelsAreCleaned() {
         #expect(CallFrameAnalyzer.nameLabel("Jane Doe (Host)")?.name == "Jane Doe")
         #expect(CallFrameAnalyzer.nameLabel("Jakob W (me)")! == ("Jakob W", true))

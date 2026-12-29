@@ -114,6 +114,15 @@ enum CallWindowMatcher {
         return nil
     }
 
+    /// Whether a window picked by hand still shows what it showed when it
+    /// was picked. A browser window is whatever tab is in front, and the
+    /// title is the tab's; any other app's window stays the picked one
+    /// whatever its title becomes. The unread count some pages put in
+    /// front of the title doesn't count as a change.
+    static func pickStillShows(bundleID: String, pickedTitle: String, currentTitle: String) -> Bool {
+        !isBrowser(bundleID) || normalizedTitle(pickedTitle) == normalizedTitle(currentTitle)
+    }
+
     /// Among matching windows of one app (which all share its playing
     /// flag): a call title first, a main view last.
     static func preference(title: String) -> Int {
