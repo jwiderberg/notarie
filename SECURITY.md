@@ -1,212 +1,214 @@
 # Security
 
-## What Notarie is, for the purpose of a threat model
+## What Notarie can access
 
-Notarie is a single-user Mac app that runs under your macOS account. It can
-access the microphone and call audio. Call audio uses System Audio Recording
-permission by default, or Screen Recording permission if you choose Screen
-Recording for the call audio. With "Read names from the call window" on, it
-also uses Screen Recording permission to read the meeting
-window's text during a recording. It can read your calendar and, if you allow
-it, the Voice Memos library. It stores recordings and transcripts on your disk
-and does not provide an account, server component or multi-user mode.
+Notarie is a Mac app for one person. It runs under your macOS account and has
+no account system, no server and no multi-user mode. Recordings and
+transcripts are files on your disk.
 
-The sensitive data is meeting audio and transcripts, an OpenAI key if you add
-one, and the macOS permissions granted to Notarie. Those permissions give the
-app an ongoing ability to listen when it is running.
+It can use the microphone and record the audio your Mac plays. Call audio
+needs the System Audio Recording permission, or Screen Recording if you pick
+that engine in Settings. With "Read names from the call window" on, it also
+uses Screen Recording to read the text in the meeting window while a recording
+runs. It can read your calendar and, if you allow it, the Voice Memos library.
 
-## Who the design defends against
+What needs protecting is the meeting audio, the transcripts, your OpenAI key
+if you add one, and the permissions themselves. An app that holds them can
+listen whenever it runs.
 
-Other software running under your account is the main case this design
-addresses. Unsandboxed software running as your account may be able to read
-ordinary files that your account can read. Notarie cannot protect transcripts
-from software that already has that access. It does limit ordinary attempts to
-borrow the app's microphone and recording permissions or read its key:
+## What it protects against
 
-- The release uses the macOS hardened runtime, a set of protections against
-  common forms of code injection and debugging. It also uses a restricted
-  entitlements file. Entitlements are the system permissions requested by the
-  app's signature; `App/Notarie.entitlements` requests audio input and calendar
-  access for the optional calendar prompts. Together, these measures block
-  ordinary attempts to inject code or attach a debugger. They do not protect
-  against a compromised macOS system or an attacker with full system control.
-- The local signing identity created by
-  `scripts/setup-signing-identity.sh` is imported into the login keychain with
-  its private key marked non-exportable. Only `/usr/bin/codesign` may use it
-  without a prompt. Other software cannot extract the key directly, but
-  software running as your account could ask `/usr/bin/codesign` to use it to
-  re-sign a modified copy. This reduces the ways the key can be misused but
-  does not rule them out; see "What we do not protect against".
-- The OpenAI key is stored as a keychain item.
-- A downloaded or installed build accepts only a few command-line flags
-  (`--version`, `--harnesses`, `--settings`, `--cleanup-test`, `--self-test`
-  and `--transcribe-file`). `--transcribe-file` turns audio files it is
-  given into text on this Mac: it refuses the OpenAI model, downloads
-  nothing, reads no key and writes only to its standard output. Any program
-  running as you can use it, as it could run a speech model of its own. The
-  developer test commands that record, capture the
-  meeting window, read the calendar or Voice Memos, or call OpenAI are left
-  out when the binary is compiled, so another program can't start one with
-  `open Notarie.app --args …` and use Notarie's permissions without the menu
-  bar showing it. `scripts/make-app.sh` refuses to sign a build that has them
-  for distribution.
-- A single-instance lock prevents a second copy of the app from treating a
-  live recording as abandoned and deleting audio that is still being written.
-- The app's requests to OpenAI use an ephemeral network session. It does not
-  write a disk cache or cookies and does not follow redirects, so the key and
-  uploaded audio are not left in `~/Library/Caches`.
-- Titles, speaker names and file names from calendar invitations or imported
-  files are cleaned before they become file names or transcript text. Silence
-  added after a device change is limited in length.
+The design is mostly about other software running under your account. Such
+software can usually read any file your account can read, and Notarie cannot
+keep transcripts from it. What Notarie does is make it harder for another
+program to use Notarie's microphone and recording permissions or to read its
+key.
 
-Untrusted calendar invitations and media files should not be able to crash the
-app, write outside its folders or inject text into your notes. Frontmatter
-values are quoted so an invite title can't turn into a number, a date or a
-broken field, and HTML or images in a title, the invite notes or the speech
-are written so a notes app shows them as text instead of loading them. Links
-stay clickable. Reports of gaps are welcome.
+- Releases are signed with the macOS hardened runtime, which blocks the usual
+  ways of injecting code into an app or attaching a debugger to it. The
+  entitlements in `App/Notarie.entitlements` ask only for audio input and for
+  calendar access. None of this helps against a compromised macOS or an
+  attacker who controls the whole system.
+- `scripts/setup-signing-identity.sh` creates the local signing identity with
+  a private key that cannot be exported and that only `/usr/bin/codesign` may
+  use without a prompt. Other software cannot take the key. It can still ask
+  `codesign` to sign a modified copy of the app with it, as described under
+  "What it does not protect against".
+- The OpenAI key is a keychain item.
+- An installed build accepts only these command-line flags: `--version`,
+  `--harnesses`, `--settings`, `--cleanup-test`, `--self-test` and
+  `--transcribe-file`. The developer commands that record, capture the meeting
+  window, read the calendar or Voice Memos, or call OpenAI are not compiled
+  into it. Another program therefore cannot run
+  `open Notarie.app --args …` to use Notarie's permissions while nothing shows
+  in the menu bar. `scripts/make-app.sh` refuses to sign a build that contains
+  those commands for distribution.
+- `--transcribe-file` turns the audio files it is given into text on this Mac.
+  It refuses the OpenAI model, downloads nothing, reads no key and writes only
+  to standard output. Any program running as you can use it, but that program
+  could as well run a speech model of its own.
+- Only one copy of the app can run at a time. A second copy would treat a
+  recording in progress as abandoned and delete audio that is still being
+  written.
+- Requests to OpenAI use a network session that keeps no disk cache and no
+  cookies and does not follow redirects, so the key and the uploaded audio
+  are not left in `~/Library/Caches`.
+- Titles, speaker names and file names that come from calendar invitations or
+  imported files are cleaned before they are used as file names or written
+  into a transcript. The silence added after a device change has a maximum
+  length.
 
-Network observers see only HTTPS traffic in the cases below. Server addresses
-cannot be configured, and the OpenAI address is fixed.
+A calendar invitation or a media file from someone else should not be able to
+crash the app, write outside its folders or put markup into your notes.
+Frontmatter values are quoted, so an invite title cannot be read as a number,
+a date or a broken field. HTML and images in a title, in the invite notes or
+in the speech are written so that a notes app shows them as text and loads
+nothing. Links stay clickable. If you find a gap here, please report it.
+
+Someone watching the network sees HTTPS traffic to the two services below and
+nothing else. The server addresses are fixed in the code and cannot be
+changed in settings.
 
 ## Network access and stored data
 
-Notarie does not include telemetry, analytics, crash reporting or update
-checks. It connects to Hugging Face for model files and to OpenAI only when you
-use cloud transcription or test a key.
+Notarie has no telemetry, analytics, crash reporting or update check. It
+connects to Hugging Face for model files, and to OpenAI when you use cloud
+transcription or test a key.
 
-Hugging Face supplies the speech and speaker models when they are first used.
-Each time WhisperKit loads a speech model, once per launch, it requests the
-model's file list to check the cached copy. These requests do not contain
-audio, transcripts or personal data.
+The speech and speaker models are downloaded from Hugging Face the first time
+they are used. After that, WhisperKit asks Hugging Face for the model's file
+list once per launch, when it loads the speech model, to check the copy on
+disk. These requests carry no audio, transcripts or personal data.
 
-OpenAI receives a recording's audio when you use the cloud model with your own
-key. In the app, this happens only after you turn on cloud transcription. The
-command-line harnesses require an explicit `--model` choice as consent. When
-you press "Test Key", Notarie uses the key to request OpenAI's model list; it
-does not send audio or transcript text.
+OpenAI receives a recording's audio when you transcribe it with the cloud
+model and your own key. The app does this only after you turn on cloud
+transcription. The developer commands do it only when `--model` names the
+cloud model. "Test Key" asks OpenAI for its model list with your key and
+sends no audio or text.
 
-Audio, transcripts and calendar data are not sent anywhere else. The names and
-email addresses of calendar attendees, the location and the invitation notes
-for a tagged recording are stored in that recording's `meta.json` on your Mac.
-They are added to the Markdown file in your transcripts folder only when full
-meeting details is on in Settings › General.
+Audio, transcripts and calendar data go nowhere else. For a recording tagged
+with a calendar event, the attendees' names and email addresses, the location
+and the invitation notes are stored in that recording's `meta.json` on your
+Mac. They are added to the Markdown file in your transcripts folder only when
+full meeting details is on in Settings › General.
 
-The call window is read only while a recording runs and "Read names from the
-call window" is on in Settings › Speakers. Every 2 seconds the app takes a
-screenshot of the meeting window alone for Zoom, Teams, Webex or Google Meet.
-It reads the image on the Mac with Apple Vision and discards the image. It
-keeps the names on video tiles, the highlighted speaker, caption lines and
-other visible words, which can include shared content. This text is stored in
-the recording's `call.jsonl` on your Mac and used to name the speakers. It is
-not sent anywhere and is removed when the recording's folder is pruned.
+The call window is read only during a recording and only with "Read names
+from the call window" on in Settings › Speakers. Every 2 seconds the app
+screenshots the meeting window of Zoom, Teams, Webex or Google Meet and no
+other window, reads the text with Apple Vision on the Mac and discards the
+image. It keeps the names on the video tiles, which tile is highlighted, the
+caption lines and other visible words, which can include shared content. This
+text is stored in the recording's `call.jsonl`, is used to name the speakers,
+is not sent anywhere and is removed when the recording's folder is pruned.
 
 Each transcription's segments, voices and saved names are kept in the
-recording's `results.json`, with file mode 0600. It contains the same text as
-the transcript and is not sent anywhere.
+recording's `results.json` with file mode 0600. It holds the same text as the
+transcript and is not sent anywhere.
 
-Voiceprints are made only when "Recognise voices from earlier recordings" is
-on, and the setting is off by default. They are made only for recordings
-transcribed on this Mac and for voices with at least 15 seconds of speech.
-They are kept in `voices.enc` in the app's Application Support folder and
-encrypted with AES-256-GCM. The random key is in the login keychain, the file
-mode is 0600, and the file is excluded from backups. The file also holds the
-names, links and answers, together with each recording's title and time.
-Voiceprints are not logged, added to transcripts or sent anywhere. If the file
-cannot be decrypted, the app reports the problem and does not replace it.
-"Forget" deletes a person's voiceprints, while "Forget All Voices" deletes the
-file and its key. Names already in transcripts remain. The encryption cannot
-protect the data from malware that obtains the app's key from the keychain.
+Voiceprints are made only with "Recognise voices from earlier recordings" on,
+which is off by default. They are made only for recordings transcribed on
+this Mac and for voices with at least 15 seconds of speech. They are stored
+in `voices.enc` in the app's Application Support folder, encrypted with
+AES-256-GCM under a random key kept in the login keychain. The file has mode
+0600 and is excluded from backups. It also holds the names, links and answers
+you gave, and each recording's title and time. Voiceprints are not logged,
+written into transcripts or sent anywhere. If the file cannot be decrypted,
+the app says so and leaves it as it is. "Forget" deletes one person's
+voiceprints. "Forget All Voices" deletes the file and its key. Names already
+written into transcripts stay there. The encryption does not help against
+malware that gets the key out of the keychain.
 
-With "Suggest calendar guests" on, choosing a recording in the Recordings
-window reads the calendar events at the time of that recording and lists their
-guests. This setting is off by default. The calendar information read at this
-point is not stored, logged or sent. A name you choose and save is added to the
-transcript.
+With "Suggest calendar guests" on, which is off by default, choosing a
+recording in the Recordings window reads the calendar events from the time of
+that recording and lists their guests. What is read then is not stored,
+logged or sent. A name you pick and save is written into the transcript.
 
-Notarie does not run shell commands or load plug-ins. The build also refuses
-to link a prebuilt native text-processing library shipped by an earlier
-dependency version; `scripts/make-app.sh` checks for it.
+Notarie runs no shell commands and loads no plug-ins. `scripts/make-app.sh`
+also refuses to build an app that links the prebuilt native text-processing
+library an earlier version of a dependency shipped.
 
-## What we do not protect against
+## What it does not protect against
 
-- An attacker running under your account can call `codesign` with the local
-  identity and produce an app that macOS treats as Notarie. Keep the identity
-  only if you accept this, or build with `--no-identity` and grant permissions
-  again for each build.
-- Someone using your logged-in session or unlocked Mac can read recordings and
-  transcripts because they are ordinary files. Use FileVault and a lock screen.
-- A program running as you could keep a copy of `voices.enc` and put it back
-  after you choose Forget. The file is still encrypted with the same key, so
-  the forgotten voiceprints would come back. Tying the file to a version kept
-  in the keychain would close this; it isn't done yet.
-- Malware with root access, meaning full administrator-level control, or a
-  compromised macOS system can bypass these protections.
-- A transcripts folder that syncs to a cloud service or is shared exposes its
-  contents according to that service's access rules.
+- A program running under your account can call `codesign` with the local
+  identity and produce an app that macOS takes for Notarie. If you do not
+  accept that, build with `--no-identity` and grant the permissions again
+  after each build.
+- Anyone using your logged-in session or your unlocked Mac can read the
+  recordings and transcripts, since they are ordinary files. Use FileVault
+  and a lock screen.
+- A program running as you could copy `voices.enc` and put the copy back
+  after you choose Forget. The key is the same, so the forgotten voiceprints
+  would be back. Keeping a version number for the file in the keychain would
+  prevent this and is not done yet.
+- Malware with root access, or a compromised macOS, gets past all of the
+  above.
+- If your transcripts folder syncs to a cloud service or is shared, that
+  service's access rules decide who can read it.
 - Audio sent for cloud transcription is handled under OpenAI's terms.
-- Model downloads from Hugging Face use HTTPS but are checked only by size,
-  rather than being pinned to a known hash. Someone who controls those
-  repositories or your connection to them could serve a different model. The
-  models are Core ML weights, which limits what a swapped model could do, but
-  this has not been verified further.
-- Notarie builds on WhisperKit and FluidAudio. Their versions are pinned in
-  `Package.resolved`; read the dependencies you build.
+- Model downloads from Hugging Face use HTTPS and are checked by size only,
+  not against a known hash. Someone who controls those repositories or your
+  connection to them could serve a different model. The models are Core ML
+  weights, which limits what a swapped model could do, but I have not
+  verified this further.
+- Notarie depends on WhisperKit and FluidAudio, at the versions pinned in
+  `Package.resolved`. Read the dependencies you build.
 - A source build is self-signed. The local identity gives macOS a stable
-  signature for its permissions, but nobody else vouches for that build.
-  Downloaded releases are notarized; see Releases.
-- Recording laws depend on where you and the other people are. You are
-  responsible for obtaining any consent the applicable rules require.
+  signature to attach the permissions to, but nobody else vouches for that
+  build. Downloaded releases are notarized, as described under Releases.
+- Recording laws depend on where you and the other people are. Getting any
+  consent those laws require is up to you.
 
 ## Releases
 
-A release is produced by `.github/workflows/release.yml` on a hosted GitHub
-runner, from the commit the tag points at. The runner signs the app with a
-Developer ID Application certificate, submits it to Apple's notary service,
-staples the ticket, zips it, and publishes the zip, its SHA-256 and a
-Sigstore-signed build-provenance attestation. Only the latest release is
-kept; the workflow deletes the older ones after publishing, and their tags
-stay in the repository.
+`.github/workflows/release.yml` builds a release on a GitHub-hosted runner
+from the commit the tag points at. It signs the app with a Developer ID
+Application certificate, has Apple notarize it, staples the ticket and zips
+the app. It publishes the zip, its SHA-256 and a build-provenance attestation
+signed through Sigstore. Only the latest release is kept. The workflow
+deletes the older ones after publishing, and their tags stay in the
+repository.
 
-What that lets you check (commands in docs/development.md under "Verify a download"):
+You can check three things about a download. The commands are in
+docs/development.md under "Verify a download".
 
-- The SHA-256 says the file you hold is the file that was published.
-- `gh attestation verify` says this exact file was produced by this
-  repository's release workflow from that commit. The statement is signed by
-  GitHub through Sigstore; the repository cannot forge it after the fact.
-  Run it with `--source-ref refs/tags/v<version>` and `--signer-workflow
-  jwiderberg/notarie/.github/workflows/release.yml`, as docs/development.md shows. That
-  rules out a file built from a branch or by another workflow.
-- `spctl --assess` says Apple's notary service scanned the binary and that it
-  is signed by a Developer ID certificate. The Team ID is in the release notes.
+- The SHA-256 shows that your file is the one that was published.
+- `gh attestation verify` shows that the file was built by this repository's
+  release workflow from that commit. GitHub signs the statement through
+  Sigstore, and the repository cannot forge one afterwards. Run it with
+  `--source-ref refs/tags/v<version>` and
+  `--signer-workflow jwiderberg/notarie/.github/workflows/release.yml` so that
+  a file built from a branch or by another workflow fails.
+- `spctl --assess` shows that Apple's notary service scanned the binary and
+  that a Developer ID certificate signed it. The Team ID is in the release
+  notes.
 
-Verification still depends on the source and dependency versions in the
-repository and on GitHub's hosted macOS build environment.
+These checks still rely on the source and the dependency versions in the
+repository and on GitHub's macOS build environment.
 
 ### Release signing keys
 
-The Developer ID certificate's private key and the notarization API key are
-GitHub repository secrets that only workflow runs can read. The job that uses
-them runs only for a `v*` tag, and a tag ruleset lets only the owner create
-those tags, so a branch pushed by someone else never reaches the keys.
-Someone who takes over the GitHub account or finds a way to run code in this
-repository's Actions could still sign a build.
+The Developer ID private key and the notarization API key are GitHub
+repository secrets, readable only by workflow runs. The job that uses them
+runs only for a `v*` tag, and a tag ruleset lets only the owner create such
+tags, so a branch pushed by someone else never reaches the keys. Someone who
+takes over the GitHub account, or finds a way to run code in this
+repository's Actions, could still sign a build.
 
-The attestation records the commit and workflow used to produce the build, so
-verification with the options above detects a build that did not come from a
-tagged commit in this repository. Apple can revoke the certificate, and every
-notarized build is recorded with Apple. The local "Notarie Dev" identity used
-for source builds is a separate key that never leaves your Mac.
+The attestation records the commit and the workflow that produced a build.
+Verifying with the options above therefore catches a build that did not come
+from a tagged commit in this repository. Apple can revoke the certificate and
+keeps a record of every notarized build. The local "Notarie Dev" identity for
+source builds is a separate key that never leaves your Mac.
 
 ## Reporting a vulnerability
 
-Please report privately through a GitHub security advisory on the repository:
+Please report privately through a GitHub security advisory:
 <https://github.com/jwiderberg/notarie/security/advisories/new>
 
-Include what you found, how to reproduce it, and the macOS version. Please do
-not open a public issue for something that exposes recordings or keys. This is
-a one-person project, so expect an acknowledgement within about a week; fixes
-are made on a best-effort basis and credited in the release notes unless you
-prefer otherwise.
+Say what you found, how to reproduce it and which macOS version you use.
+Please do not open a public issue for anything that exposes recordings or
+keys. I maintain Notarie alone, so allow about a week for a reply. I fix what
+I can and credit the reporter in the release notes unless you would prefer
+not to be named.
 
-Supported version: the latest release and the `main` branch.
+Supported versions are the latest release and the `main` branch.
