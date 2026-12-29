@@ -50,7 +50,7 @@ module). CI runs `swift test` directly. Suites: Smoke, Lifecycle,
 TranscriptBuilder (fixtures in `TranscriptBuilderFixtures.swift`, shared
 with `--cleanup-test`), TranscriberWindow, CaptureSupport, Settings
 (+ SettingsParser, serialized because it sets environment variables),
-PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock. Add tests with any logic
+PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue. Add tests with any logic
 change.
 
 Requires Swift 6.2+ (Xcode 26, which runs on macOS 15.6+) to build; the app
@@ -274,9 +274,17 @@ of a meeting while the menubar keeps saying "recording". The rules:
   pick to the local default while cloud transcription is off or has no key;
   the Transcribe Again sheet offers the cloud model only when
   `Config.cloudTranscriptionAvailable()`. A job keeps the model it was
-  queued with, except that `runTranscription` checks cloud availability
+  queued with, except that `TranscriptionQueue` checks cloud availability
   again when the job starts (`TranscriptionModel.whenRun`): cloud turned
   off while it waited means the local default.
+- **The transcription queue is `TranscriptionQueue`** (one job at a time,
+  in order; the running job, its progress and the waiting slugs for the
+  menu and the Recordings window; `resumable` picks what launch resumes).
+  It knows nothing about the outbox, AppKit or the engines: AppDelegate
+  gives it `work` (transcribe, deliver, compress, show a failure) and is
+  told of changes through `changed`, which also runs once after the last
+  job so `ActivityLock` is released. Keep new queue rules there, with a
+  test, not in AppDelegate.
 - **No network for a model that is on disk.** `Transcriber.ensureLoaded`
   loads a complete model (`LocalModel.isComplete`: the three compiled
   parts' files and the tokenizer) from its folder with `download: false`.

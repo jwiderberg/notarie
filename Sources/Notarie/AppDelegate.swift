@@ -6,10 +6,9 @@
 //   Recording    → red circle + elapsed mm:ss
 //   Transcribing → waveform icon, menu shows "Transcribing: <title>…"
 //
-// State is held by AppDelegate (recording in RecordingSession, transcription
-// status in `transcribingTitle`). Only one transcription runs at a time —
-// `transcribeChain` serializes jobs and keeps the menu pointing at the active
-// one while later jobs wait in order.
+// State is held by AppDelegate (recording in RecordingSession) and by
+// `transcriptions` (TranscriptionQueue): only one transcription runs at a
+// time, later jobs wait in order, and the menu points at the running one.
 //
 
 import AppKit
@@ -31,9 +30,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // ⌃⌥⌘R: start a recording named after the time, or stop the current one.
     private var quickRecordHotKey: GlobalHotKey?
     private var recordingsWindow: RecordingsWindowController?
-    /// The recording being transcribed, and the ones waiting behind it.
-    private var transcribingSlug: String?
-    private var queuedSlugs: [String] = []
     private var voicesWindow: VoicesWindowController?
 
     // Calendar prompt loop. Polls the calendar (EventKit) for soon-to-start
@@ -90,24 +86,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var deliveryRetryTimer: Timer?
     private static let deliveryRetryTickInterval: TimeInterval = 5 * 60
 
-    // Non-nil while a transcription is running. Drives the "Transcribing"
-    // menubar state. Transcription never blocks recording: back-to-back
-    // meetings mean the next recording starts while the previous one is
-    // still on the ANE. Jobs are serialized through `transcribeChain`
-    // (one at a time, in order) and `queuedTranscriptions` counts the
-    // ones waiting behind the running job, for the menu header.
-    private var transcribingTitle: String?
-    private var isTranscribing: Bool { transcribingTitle != nil }
-    private var transcribeChain: Task<Void, Never>?
-    private var queuedTranscriptionTitleForQuit: String?
+    // The transcription jobs, one at a time and in order
+    // (TranscriptionQueue.swift). The queue decides when a job runs and
+    // with which model; what a job does is `transcribe(_:progress:)` here.
+    private lazy var transcriptions: TranscriptionQueue = {
+        let queue = TranscriptionQueue()
+        queue.countAttempt = { slot in
+            // Three strikes and the launch resume leaves the slot alone;
+            // TranscriptionJob.finish clears the count on success.
+            do {
+                try Outbox.mutateMeta(slot) {
+                    $0.transcription_failures = ($0.transcription_failures ?? 0) + 1
+                }
+            } catch {
+                appLog.error("transcription: couldn't record the attempt for \(slot.slug, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        queue.fellBackToLocal = { job in
+            appLog.notice("transcription: cloud transcription was turned off while \(job.slot.slug, privacy: .public) waited; using \(job.model.rawValue, privacy: .public) on this Mac")
+        }
+        queue.work = { [weak self] job, progress in
+            await self?.transcribe(job, progress: progress)
+        }
+        queue.changed = { [weak self] in
+            guard let self else { return }
+            refreshStatusItem()
+            // refreshStatusItem leaves the window alone while a recording runs.
+            recordingsWindow?.reload()
+        }
+        queue.progressed = { [weak self] in self?.showTranscriptionProgress() }
+        return queue
+    }()
+    // The compression tail of the job that just finished transcribing;
+    // quitting waits for it.
     private var compressionTask: Task<Void, Never>?
-    private var queuedTranscriptions = 0
 
-    // Live transcription progress (0–100). Updated from the Transcriber's
-    // progress callback; shown in the "Transcribing…" menu header and the
-    // menubar button. We hold a weak ref to the header item so progress
-    // ticks update it in place instead of rebuilding the whole menu.
-    private var transcribeProgressPct: Int = 0
+    // The "Transcribing…" menu header, held weakly so progress ticks
+    // update it in place instead of rebuilding the whole menu.
     private weak var transcribingHeaderItem: NSMenuItem?
 
     // The Voice Memos picker, retained while open (a window controller
@@ -215,8 +230,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // below: its transcript is already written, so "continues at the
         // next launch" would be false and the .part file would be orphaned.
         if !session.isRunning, stopTask == nil, compressionTask == nil,
-           transcribingTitle != nil || transcribeChain != nil {
-            let title = transcribingTitle ?? queuedTranscriptionTitleForQuit ?? "Recording"
+           transcriptions.isBusy {
+            let title = transcriptions.titleForQuit ?? "Recording"
             let alert = NSAlert()
             alert.messageText = "A transcription is running"
             alert.informativeText = "\"\(title)\" is still being transcribed. It will continue at the next launch."
@@ -376,32 +391,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// only after these jobs have been queued.
     private func resumeUntranscribedRecordings(excluding excludedSlugs: Set<String> = []) {
         let fm = FileManager.default
-        var candidates: [(slot: OutboxSlot, meta: RecordingMeta)] = []
-        for slot in Outbox.listSlots() where !excludedSlugs.contains(slot.slug) {
-            guard session.slot?.slug != slot.slug,
-                  let meta = try? Outbox.readMeta(from: slot.metaURL),
-                  meta.ended_at != nil,
-                  meta.transcription == nil,
-                  !fm.fileExists(atPath: slot.transcriptURL.path) else { continue }
+        var slots: [String: (slot: OutboxSlot, meta: RecordingMeta)] = [:]
+        var leftovers: [TranscriptionQueue.Leftover] = []
+        for slot in Outbox.listSlots() {
+            guard let meta = try? Outbox.readMeta(from: slot.metaURL) else { continue }
             let hasMic = fm.fileExists(atPath: slot.micAudioReadURL.path)
             let hasSystem = fm.fileExists(atPath: slot.systemAudioReadURL.path)
-            guard meta.isSingleStream ? hasSystem : (hasMic || hasSystem) else { continue }
-            candidates.append((slot, meta))
+            slots[slot.slug] = (slot, meta)
+            leftovers.append(TranscriptionQueue.Leftover(
+                slug: slot.slug, startedAt: meta.started_at, ended: meta.ended_at != nil,
+                transcribed: meta.transcription != nil || fm.fileExists(atPath: slot.transcriptURL.path),
+                hasAudio: meta.isSingleStream ? hasSystem : (hasMic || hasSystem),
+                failures: meta.transcription_failures ?? 0))
         }
-        candidates.sort {
-            if $0.meta.started_at != $1.meta.started_at {
-                return $0.meta.started_at < $1.meta.started_at
-            }
-            return $0.slot.slug < $1.slot.slug
+        let plan = TranscriptionQueue.resumable(leftovers, live: session.slot?.slug, excluding: excludedSlugs)
+        for slug in plan.givenUp {
+            appLog.notice("transcription resume: skipping \(slug, privacy: .public) after \(slots[slug]?.meta.transcription_failures ?? 0, privacy: .public) failures")
         }
-        for candidate in candidates {
-            let failures = candidate.meta.transcription_failures ?? 0
-            if failures >= 3 {
-                appLog.notice("transcription resume: skipping \(candidate.slot.slug, privacy: .public) after \(failures, privacy: .public) failures")
-                continue
-            }
-            appLog.notice("transcription resume: queued \(candidate.slot.slug, privacy: .public) (\(candidate.meta.title, privacy: .public))")
-            startTranscription(slot: candidate.slot, title: candidate.meta.title)
+        for slug in plan.queue {
+            guard let (slot, meta) = slots[slug] else { continue }
+            appLog.notice("transcription resume: queued \(slug, privacy: .public) (\(meta.title, privacy: .public))")
+            startTranscription(slot: slot, title: meta.title)
         }
     }
 
@@ -637,7 +647,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Transcription runs alongside either state above (a recording can
         // start while the previous meeting is still being transcribed), so
         // its header is appended rather than being a state of its own.
-        if let transcribingTitle {
+        if let transcribingTitle = transcriptions.running?.title {
             menu.addItem(NSMenuItem.separator())
             let header = NSMenuItem(title: transcribingHeaderTitle(transcribingTitle), action: nil, keyEquivalent: "")
             header.isEnabled = false
@@ -661,7 +671,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshStatusItem() {
         // Every change of state comes through here, so this is where
         // `--transcribe-file` learns to stay away (ActivityLock.swift).
-        ActivityLock.shared.set(busy: session.isRunning || isTranscribing || transcribeChain != nil)
+        ActivityLock.shared.set(busy: session.isRunning || transcriptions.isBusy)
         let menu = makeMenu()
         guard let button = statusItem.button else {
             statusItem.menu = menu
@@ -692,11 +702,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 hidden: counterHidden)
             button.toolTip = "Recording. Click to hide or show the timer. Option-click for the menu. ⌃⌥⌘R stops the recording."
             startRecordingTimer()
-        } else if isTranscribing {
+        } else if transcriptions.isTranscribing {
             let image = Self.transcribingIcon()
             image?.isTemplate = true
             button.image = image
-            button.title = transcribeProgressPct > 0 ? " \(transcribeProgressPct)%" : ""
+            button.title = transcriptions.progressPct > 0 ? " \(transcriptions.progressPct)%" : ""
             stopRecordingTimer()
         } else {
             let image = Self.idleIcon()
@@ -1175,21 +1185,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func transcribingHeaderTitle(_ title: String) -> String {
-        let base = Self.transcribingLabel(title, pct: transcribeProgressPct)
-        return queuedTranscriptions > 0 ? "\(base) · \(queuedTranscriptions) queued" : base
+        let base = Self.transcribingLabel(title, pct: transcriptions.progressPct)
+        let queued = transcriptions.queuedSlugs.count
+        return queued > 0 ? "\(base) · \(queued) queued" : base
     }
 
-    /// Updates live transcription progress. Only does work when the integer
-    /// percentage changes, so the frequent callback doesn't thrash the UI;
-    /// updates the menu header in place + the menubar button.
-    private func setTranscribeProgress(_ fraction: Double) {
-        let pct = max(0, min(100, Int(fraction * 100)))
-        guard pct != transcribeProgressPct, let title = transcribingTitle else { return }
-        transcribeProgressPct = pct
+    /// The running job's percentage changed: update the menu header in
+    /// place and the menubar button.
+    private func showTranscriptionProgress() {
+        guard let title = transcriptions.running?.title else { return }
         transcribingHeaderItem?.title = transcribingHeaderTitle(title)
         // The menubar shows the recording timer while a recording is live;
         // progress is only in the menu header then.
-        if !session.isRunning { statusItem?.button?.title = " \(pct)%" }
+        if !session.isRunning { statusItem?.button?.title = " \(transcriptions.progressPct)%" }
     }
 
     private func startTranscription(
@@ -1198,92 +1206,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model: TranscriptionModel? = nil,
         language: LanguageChoice? = nil
     ) {
-        Task { @MainActor in
-            await transcribeAndDeliver(slot: slot, title: title, model: model, language: language)
-        }
+        transcriptions.start(slot: slot, title: title, model: model, language: language)
     }
 
-    /// Transcribe → open transcript → upload → compress. Jobs are queued
-    /// behind whatever is already transcribing (one at a time, in order)
-    /// and this returns when THIS job is done, so callers that process
-    /// several recordings (the Voice Memos import) can await each.
+    /// Queues a recording and returns when it is transcribed, delivered
+    /// and compressed (or has failed).
     private func transcribeAndDeliver(
         slot: OutboxSlot,
         title: String,
         model: TranscriptionModel? = nil,
         language: LanguageChoice? = nil
     ) async {
-        queuedTranscriptionTitleForQuit = title
-        // Resolved when the job is queued, so a settings change while it
-        // waits doesn't switch engines under it. The one exception is in
-        // runTranscription: cloud turned off while it waited.
-        let model = model ?? Config.defaultModel()
-        let previous = transcribeChain
-        if previous != nil {
-            queuedTranscriptions += 1
-            queuedSlugs.append(slot.slug)
-            refreshStatusItem()
-        }
-        let job = Task { @MainActor in
-            await previous?.value
-            if previous != nil {
-                queuedTranscriptions -= 1
-                if let index = queuedSlugs.firstIndex(of: slot.slug) { queuedSlugs.remove(at: index) }
-            }
-            await runTranscription(slot: slot, title: title, model: model, language: language)
-        }
-        transcribeChain = job
-        await job.value
-        if transcribeChain == job {
-            transcribeChain = nil
-            queuedTranscriptionTitleForQuit = nil
-        }
+        await transcriptions.run(slot: slot, title: title, model: model, language: language)
     }
 
-    /// One job: drives the "Transcribing" menubar state for its duration.
-    /// Only ever called from the chain, so it never overlaps another job.
-    private func runTranscription(
-        slot: OutboxSlot,
-        title: String,
-        model: TranscriptionModel,
-        language: LanguageChoice? = nil
-    ) async {
-        let queued = model
-        let model = queued.whenRun(cloudAvailable: Config.cloudTranscriptionAvailable())
-        if model != queued {
-            appLog.notice("transcription: cloud transcription was turned off while \(slot.slug, privacy: .public) waited; using \(model.rawValue, privacy: .public) on this Mac")
-        }
-        transcribingTitle = title
-        transcribingSlug = slot.slug
-        transcribeProgressPct = 0
-        refreshStatusItem()
-        // Count the attempt before it runs, so a job that takes the process
-        // down (crash, forced quit) counts too; finish() clears it on
-        // success. Three strikes and the launch resume leaves the slot alone.
-        do {
-            try Outbox.mutateMeta(slot) {
-                $0.transcription_failures = ($0.transcription_failures ?? 0) + 1
-            }
-        } catch {
-            appLog.error("transcription: couldn't record the attempt for \(slot.slug, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-        defer {
-            transcribingTitle = nil
-            transcribingSlug = nil
-            transcribeProgressPct = 0
-            refreshStatusItem()
-            // refreshStatusItem leaves the window alone while a recording runs.
-            recordingsWindow?.reload()
-        }
+    /// What one job of the queue does: transcribe → open transcript →
+    /// deliver → compress. A failure is shown and the queue goes on.
+    private func transcribe(_ job: TranscriptionQueue.Job, progress: @escaping @Sendable (Double) -> Void) async {
+        let slot = job.slot
         do {
             // Shared transcribe → build → persist core (see
             // TranscriptionJob). Progress arrives as a whole-job 0…1
-            // fraction; forward it to the menu header.
+            // fraction.
             try await TranscriptionJob.run(
-                slot: slot, model: model, language: language, voices: .shared,
-                onProgress: { [weak self] f in
-                    Task { @MainActor in self?.setTranscribeProgress(f) }
-                }
+                slot: slot, model: job.model, language: job.language, voices: .shared,
+                onProgress: progress
             )
             voicesWindow?.refresh()
             // A fresh pending payload now exists — refresh the badge count.
@@ -1511,9 +1458,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let meta, SinkDispatcher.isReady(slot), !SinkDispatcher.pendingSinks(for: meta).isEmpty { item.canSaveAgain = true }
 
-        if slot.slug == transcribingSlug {
+        if slot.slug == transcriptions.running?.slot.slug {
             item.set(.transcribing, "transcribing")
-        } else if queuedSlugs.contains(slot.slug) {
+        } else if transcriptions.queuedSlugs.contains(slot.slug) {
             item.set(.queued, "waiting to be transcribed")
         } else if let meta, hasTranscript || meta.transcription != nil {
             let applicable = SinkDispatcher.activeSinks().filter { $0.applies(to: meta) }
