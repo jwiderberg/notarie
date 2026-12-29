@@ -121,7 +121,9 @@ other programs may use in a release build: text to stdout, `-` reads paths
 from stdin, one model load per call. Keep it unable to do harm from an
 installed bundle: local models only (a cloud `--model` is a usage error,
 whatever Settings says), no model download (exit 69), no Keychain, no
-outbox slot, transcript, delivery or voice sample. Its options are let
+outbox slot, transcript, delivery or voice sample. Its text goes to a
+kept copy of stdout, with file descriptor 1 pointed at stderr, because
+Core ML prints to stdout. Its options are let
 through the gate only beside it. It stops with exit 75 while the app is
 recording or transcribing: the app holds a flock on `outbox/.busy`
 (`ActivityLock`, set from `refreshStatusItem`) and the command only tries
@@ -271,7 +273,18 @@ of a meeting while the menubar keeps saying "recording". The rules:
 - **Cloud only by explicit choice.** `Config.defaultModel()` resolves a cloud
   pick to the local default while cloud transcription is off or has no key;
   the Transcribe Again sheet offers the cloud model only when
-  `Config.cloudTranscriptionAvailable()`.
+  `Config.cloudTranscriptionAvailable()`. A job keeps the model it was
+  queued with, except that `runTranscription` checks cloud availability
+  again when the job starts (`TranscriptionModel.whenRun`): cloud turned
+  off while it waited means the local default.
+- **No network for a model that is on disk.** `Transcriber.ensureLoaded`
+  loads a complete model (`LocalModel.isComplete`: the three compiled
+  parts' files and the tokenizer) from its folder with `download: false`.
+  WhisperKit's named-model path asks Hugging Face for the file list on
+  every load and fails when that can't be reached, so it is used only for
+  an incomplete model. `LocalModel.downloadAllowed` (task-local, false in
+  `--transcribe-file`) turns a missing model into an error. Check with
+  `sandbox-exec -p '(version 1)(allow default)(deny network*)' <binary> --transcribe-file <audio>`.
 - **HTTP goes through `HTTP.session`** (HTTPSession.swift): ephemeral, no URL
   cache, no cookies, refuses redirects. `URLSession.shared` persists request
   headers and bodies in `~/Library/Caches/<bundle id>/Cache.db` — that would
@@ -297,7 +310,8 @@ of a meeting while the menubar keeps saying "recording". The rules:
   (`<` and `![` neutralised, so a notes app loads nothing). Window titles
   from the call-window search are logged `.private`.
 - **Logs:** error bodies and paths are `.private`. Titles/slugs stay `.public`
-  on purpose (post-mortems need them; the unified log is per-user).
+  on purpose (post-mortems need them). Admin accounts and a sysdiagnose
+  can read them; SECURITY.md says so.
 
 ## Settings, delivery sinks, capture engines, UI
 
@@ -412,7 +426,11 @@ of a meeting while the menubar keeps saying "recording". The rules:
   invented data; neither stores anything or needs the Keychain.
 - **Call window** (`CallObserver`, `CallWindow.swift`, `CallFrames.swift`,
   `CallEvidence.swift`; `READ_CALL_WINDOW`, default off; needs Screen
-  Recording): while recording, every 2 s, screenshot the meeting window
+  Recording): while recording, every 2 s, find the meeting window (before
+  every screenshot, never kept from an earlier look: a browser window is
+  the call only while its tab is in front; a hand-picked browser window is
+  read only while its title is the one it was picked with,
+  `CallWindowMatcher.pickStillShows`), screenshot it
   alone, OCR it with Vision and append the derived text (tile names, the
   operator's tile, the highlighted tile, named caption lines, screen words;
   no pixels) to the slot's `call.jsonl`. After diarization

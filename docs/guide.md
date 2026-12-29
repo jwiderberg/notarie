@@ -215,8 +215,11 @@ recording details and calendar guests, `results.json` with the transcription
 segments used for naming, and an internal copy of the transcript. Audio is
 compressed after transcription. By default, Notarie keeps the internal audio
 for 30 days. After a transcript has been written to your chosen folder, the
-corresponding internal recording folder is removed when that period ends. The
-transcript in your chosen folder is never deleted.
+corresponding internal recording folder is removed when that period ends.
+Notarie does this clean-up when it starts, so an app left running for weeks
+removes nothing until it is next opened. A recording that has not been
+transcribed, or whose transcript has not reached your folder yet, is kept
+whatever its age. The transcript in your chosen folder is never deleted.
 
 Speech models are cached in
 `~/Documents/huggingface/models/argmaxinc/whisperkit-coreml` and speaker
@@ -375,9 +378,9 @@ transcript text. Notarie has no telemetry or analytics.
 
 The models are downloaded from Hugging Face on first use
 (`argmaxinc/whisperkit-coreml` and `FluidInference/speaker-diarization-coreml`).
-WhisperKit also asks Hugging Face for the model's file list once per launch to
-check its cache. None of these requests carry audio, transcripts or personal
-data.
+Once a speech model is complete on disk it is loaded from there, and Notarie
+transcribes with no network connection. None of these requests carry audio,
+transcripts or personal data.
 
 For a recording made from a calendar event, the guests' names and email
 addresses are kept in that recording's `meta.json`. The transcript carries

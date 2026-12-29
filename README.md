@@ -53,7 +53,7 @@ on your Mac.
 
 - Transcribes iPhone Voice Memos. Once a memo has synced through iCloud, pick
   it from a list in Notarie.
-- Transcribes any audio or video file.
+- Transcribes audio and video files that macOS can read.
 
 ### Transcripts
 

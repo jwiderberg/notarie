@@ -76,13 +76,16 @@ connects to Hugging Face for model files, and to OpenAI when you use cloud
 transcription or test a key.
 
 The speech and speaker models are downloaded from Hugging Face the first time
-they are used. After that, WhisperKit asks Hugging Face for the model's file
-list once per launch, when it loads the speech model, to check the copy on
-disk. These requests carry no audio, transcripts or personal data.
+they are used. A speech model that is complete on disk is loaded from there
+and nothing is asked of the network. Only a model that is missing files, such
+as one whose download was interrupted, makes Notarie contact Hugging Face
+again. These requests carry no audio, transcripts or personal data.
 
 OpenAI receives a recording's audio when you transcribe it with the cloud
 model and your own key. The app does this only after you turn on cloud
-transcription. The developer commands do it only when `--model` names the
+transcription. The setting is checked again when each transcription starts,
+so one that was waiting its turn when you turned it off is transcribed on the
+Mac. A transcription already being sent is finished. The developer commands do it only when `--model` names the
 cloud model. "Test Key" asks OpenAI for its model list with your key and
 sends no audio or text.
 
@@ -94,9 +97,12 @@ full meeting details is on in Settings › General.
 
 The call window is read only during a recording and only with "Read names
 from the call window" on in Settings › Speakers. Every 2 seconds the app
-screenshots the meeting window of Zoom, Teams, Webex or Google Meet and no
-other window, reads the text with Apple Vision on the Mac and discards the
-image. It keeps the names on the video tiles, which tile is highlighted, the
+looks for the meeting window of Zoom, Teams, Webex or Google Meet,
+screenshots that window and no other, reads the text with Apple Vision on the
+Mac and discards the image. A browser window counts only while the meeting's
+tab is in front, and this is checked before every screenshot. If you pick a
+window yourself in the menu, that window is read. A browser window you picked
+is read only while it shows the tab it showed when you picked it. It keeps the names on the video tiles, which tile is highlighted, the
 caption lines and other visible words, which can include shared content. This
 text is stored in the recording's `call.jsonl`, is used to name the speakers,
 is not sent anywhere and is removed when the recording's folder is pruned.
@@ -122,6 +128,13 @@ With "Suggest calendar guests" on, which is off by default, choosing a
 recording in the Recordings window reads the calendar events from the time of
 that recording and lists their guests. What is read then is not stored,
 logged or sent. A name you pick and save is written into the transcript.
+
+Notarie writes to the macOS system log. Those lines include meeting titles,
+the names of imported files and the recording folder names made from them,
+so that a problem can be traced to a recording. Transcript text, window
+titles, file paths and error details are not readable there. The log can be
+read by administrator accounts on the Mac and is part of a sysdiagnose, so
+look through one before you send it to anyone.
 
 Notarie runs no shell commands and loads no plug-ins. `scripts/make-app.sh`
 also refuses to build an app that links the prebuilt native text-processing
