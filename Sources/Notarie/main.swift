@@ -625,9 +625,14 @@ if CommandLine.arguments.contains("--settings-window") || CommandLine.arguments.
                 retained.append(setup)
                 setup.showWindow(nil)
             },
+            updater: Updater(),
             onClose: { exit(0) }
         )
         retained.append(controller)
+        // --tall: a window high enough to show the groups a page scrolls to.
+        if args.contains("--tall"), let window = controller.window {
+            window.setContentSize(NSSize(width: window.frame.width, height: 1_000))
+        }
         let tab = value(after: "--settings-window").flatMap(SettingsWindowController.Tab.init(rawValue:)) ?? .general
         controller.select(tab)
         controller.showWindow(nil)
