@@ -310,9 +310,10 @@ of a meeting while the menubar keeps saying "recording". The rules:
   installing automatic. The swap is one `replaceItemAt`; the reopened copy
   waits for the instance lock (`relaunchKey`, at most 20 s). `ditto` (to
   unpack) is the only program the app runs. A source build (no team)
-  doesn't update itself. The updater first ships in the release after
-  0.6.6, so an update can only be tried for real from that release to the
-  next one.
+  doesn't update itself. Seen working once for real, 0.6.7 to 0.6.8
+  (2026-12-30): about 3 s from the click to the reopened copy, settings,
+  voiceprints, recordings and transcripts byte-identical. A change to the
+  updater can only be tried for real across two releases.
 - **HTTP goes through `HTTP.session`** (HTTPSession.swift): ephemeral, no URL
   cache, no cookies, refuses redirects. `URLSession.shared` persists request
   headers and bodies in `~/Library/Caches/<bundle id>/Cache.db` — that would

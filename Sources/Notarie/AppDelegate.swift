@@ -302,12 +302,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let wait = AppUpdate.lockWait(until: defaults.double(forKey: AppUpdate.relaunchKey))
         defaults.removeObject(forKey: AppUpdate.relaunchKey)
         if case .heldByOther = result, wait > 0 {
+            appLog.notice("instance lock held by the copy this one replaces; waiting for it to quit")
             let deadline = Date().addingTimeInterval(wait)
             while case .heldByOther = result, Date() < deadline {
                 usleep(250_000)
                 result = tryAcquireInstanceLock()
             }
         }
+        if case .heldByOther = result { appLog.notice("instance lock held by another Notarie; exiting") }
         acquireInstanceLockResult = result
         return result
     }
@@ -330,7 +332,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let err = errno
             close(fd)
             if err == EWOULDBLOCK {
-                appLog.notice("instance lock held by another Notarie; exiting")
                 return .heldByOther
             }
             appLog.error("instance lock: flock failed (errno \(err, privacy: .public))")
