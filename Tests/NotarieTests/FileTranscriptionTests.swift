@@ -58,20 +58,37 @@ struct FileTranscriptionTests {
         }
     }
 
-    @Test("a model counts as downloaded only with its three compiled parts")
+    @Test("a model counts as on disk only with every file a load reads, tokenizer included")
     func modelOnDisk() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("notarie-ft-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: home) }
-        #expect(!FileTranscription.isDownloaded(.turbo, home: home))
-        let folder = FileTranscription.modelFolder(.turbo, home: home)
-        #expect(folder.path.hasSuffix("Documents/huggingface/models/argmaxinc/whisperkit-coreml/openai_whisper-large-v3_turbo"))
-        for part in ["MelSpectrogram.mlmodelc", "AudioEncoder.mlmodelc"] {
-            try FileManager.default.createDirectory(at: folder.appendingPathComponent(part), withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("notarie-ft-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        func touch(_ url: URL) throws {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
         }
-        #expect(!FileTranscription.isDownloaded(.turbo, home: home))
-        try FileManager.default.createDirectory(at: folder.appendingPathComponent("TextDecoder.mlmodelc"), withIntermediateDirectories: true)
-        #expect(FileTranscription.isDownloaded(.turbo, home: home))
-        #expect(!FileTranscription.isDownloaded(.largeV3, home: home))
+        #expect(!LocalModel.isComplete(.turbo, home: home))
+        let folder = LocalModel.folder(.turbo, home: home)
+        #expect(folder.path.hasSuffix("Documents/huggingface/models/argmaxinc/whisperkit-coreml/openai_whisper-large-v3_turbo"))
+        // The three folders alone (a download that stopped inside one) are not enough.
+        for part in LocalModel.parts {
+            try fm.createDirectory(at: folder.appendingPathComponent(part), withIntermediateDirectories: true)
+        }
+        #expect(!LocalModel.isComplete(.turbo, home: home))
+        for part in LocalModel.parts {
+            for file in LocalModel.partFiles { try touch(folder.appendingPathComponent(part).appendingPathComponent(file)) }
+        }
+        // Without the tokenizer WhisperKit would fetch it.
+        #expect(!LocalModel.isComplete(.turbo, home: home))
+        let tokenizer = LocalModel.tokenizerFolder(.turbo, home: home)
+        #expect(tokenizer.path.hasSuffix("Documents/huggingface/models/openai/whisper-large-v3"))
+        #expect(LocalModel.tokenizerFolder(.medium, home: home).lastPathComponent == "whisper-medium")
+        for file in LocalModel.tokenizerFiles { try touch(tokenizer.appendingPathComponent(file)) }
+        #expect(LocalModel.isComplete(.turbo, home: home))
+        try fm.removeItem(at: folder.appendingPathComponent("TextDecoder.mlmodelc/weights/weight.bin"))
+        #expect(!LocalModel.isComplete(.turbo, home: home))
+        #expect(!LocalModel.isComplete(.largeV3, home: home))
+        #expect(!LocalModel.isComplete(.openAIDiarize, home: home))
     }
 
     private let results = [

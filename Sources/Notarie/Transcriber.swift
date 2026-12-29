@@ -479,14 +479,21 @@ final class Transcriber: @unchecked Sendable {
 
     private func ensureLoaded(model: TranscriptionModel) async throws -> WhisperKit {
         if let pipeline, loadedModel == model { return pipeline }
+        // A model that is all there loads from its folder and asks the
+        // network for nothing (LocalModel.swift).
+        let complete = LocalModel.isComplete(model)
+        guard complete || LocalModel.downloadAllowed else {
+            throw TranscriberError.loadFailed(underlying: LocalModel.Missing(model: model))
+        }
         do {
             let pipe = try await WhisperKit(
                 model: model.whisperKitName,
+                modelFolder: complete ? LocalModel.folder(model).path : nil,
                 verbose: false,
                 logLevel: .error,
                 prewarm: nil,
                 load: true,
-                download: true
+                download: !complete
             )
             self.pipeline = pipe
             self.loadedModel = model

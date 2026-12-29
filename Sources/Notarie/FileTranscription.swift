@@ -12,7 +12,8 @@
 // Voice Memos, no Keychain and no network. It refuses the cloud model (a
 // program running as the user could otherwise spend the OpenAI key and
 // send audio out through the installed app) and a model that is not on
-// disk yet (it never downloads). It writes no recording folder, no
+// disk yet (it never downloads: the model loads from its folder with
+// downloads off, LocalModel.swift). It writes no recording folder, no
 // transcript file, no delivery, no voice sample: the text goes to stdout
 // and nowhere else. The unified log gets the usual line per decoded window
 // (times and language, never words).
@@ -105,20 +106,6 @@ enum FileTranscription {
     }
 
     static var localModels: [TranscriptionModel] { TranscriptionModel.allCases.filter { $0.engine == .whisperKit } }
-
-    /// Where WhisperKit keeps a downloaded model (see Transcriber.swift).
-    static func modelFolder(_ model: TranscriptionModel, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
-        home.appendingPathComponent("Documents/huggingface/models/argmaxinc/whisperkit-coreml/openai_whisper-\(model.whisperKitName)", isDirectory: true)
-    }
-
-    /// The three compiled parts WhisperKit loads; a download that stopped
-    /// half way lacks one of them.
-    static func isDownloaded(_ model: TranscriptionModel, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
-        let folder = modelFolder(model, home: home)
-        return ["MelSpectrogram.mlmodelc", "AudioEncoder.mlmodelc", "TextDecoder.mlmodelc"].allSatisfy {
-            FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
-        }
-    }
 
     // MARK: One file's outcome
 
@@ -225,8 +212,19 @@ enum FileTranscription {
         return Double(file.length) / file.fileFormat.sampleRate
     }
 
+    /// The caller's stdout, kept for the text alone: file descriptor 1 is
+    /// pointed at stderr before any model loads, because Core ML prints its
+    /// own complaints ("Unable to load MPSGraphExecutable…") to stdout,
+    /// which would land in the middle of the output a script parses.
+    private static let output: FileHandle = {
+        fflush(stdout)
+        let kept = dup(STDOUT_FILENO)
+        guard kept >= 0, dup2(STDERR_FILENO, STDOUT_FILENO) >= 0 else { return .standardOutput }
+        return FileHandle(fileDescriptor: kept, closeOnDealloc: false)
+    }()
+
     private static func say(_ line: String) {
-        FileHandle.standardOutput.write(Data((line + "\n").utf8))
+        output.write(Data((line + "\n").utf8))
     }
 
     private static func complain(_ line: String) {
@@ -234,7 +232,8 @@ enum FileTranscription {
     }
 
     static func run(_ request: Request, isBusy: @Sendable () -> Bool = { ActivityLock.appIsBusy() }) async -> Status {
-        guard isDownloaded(request.model) else {
+        _ = output
+        guard LocalModel.isComplete(request.model) else {
             complain("the model \(request.model.rawValue) is not on this Mac yet. Choose it in Notarie's Settings › Transcription, or transcribe something with it in the app, and try again.")
             return .modelMissing
         }
@@ -265,8 +264,10 @@ enum FileTranscription {
                 continue
             }
             do {
-                let results = try await JobLanguage.$choice.withValue(request.language) {
-                    try await Transcriber.shared.transcribe(audioPath: path, model: request.model, language: request.language?.pin)
+                let results = try await LocalModel.$downloadAllowed.withValue(false) {
+                    try await JobLanguage.$choice.withValue(request.language) {
+                        try await Transcriber.shared.transcribe(audioPath: path, model: request.model, language: request.language?.pin)
+                    }
                 }
                 emit(path, .text(seconds: seconds, segments: segments(from: results)))
             } catch Transcriber.TranscriberError.audioReadFailed, Transcriber.TranscriberError.audioEndedEarly {
