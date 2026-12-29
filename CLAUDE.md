@@ -50,7 +50,7 @@ module). CI runs `swift test` directly. Suites: Smoke, Lifecycle,
 TranscriptBuilder (fixtures in `TranscriptBuilderFixtures.swift`, shared
 with `--cleanup-test`), TranscriberWindow, CaptureSupport, Settings
 (+ SettingsParser, serialized because it sets environment variables),
-PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue, VoiceClip. Add tests with any logic
+PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue, VoiceClip, AppUpdate. Add tests with any logic
 change.
 
 Requires Swift 6.2+ (Xcode 26, which runs on macOS 15.6+) to build; the app
@@ -87,7 +87,10 @@ stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <
 (a cloud `--model` is the consent to send that audio), `--probe-language <slug>`
 (per-stream language scores + decision, for calibrating `STT_LANGUAGE_MARGIN`),
 `--detect-lang <audio>`, `--dup-check <slug>`, `--clip-check <slug>`
-(each voice's clip before and now, with the seconds of speech in it), `--diarize <audio>`, `--hallucination-check <audio> [--language <code>]`
+(each voice's clip before and now, with the seconds of speech in it),
+`--update-check [--download <dir>] [--like <app>]` (the latest release, and
+with --download the fetch, unpack and signature check, installing nothing),
+`--update-verify <app> <version> --like <app>` (the signature check alone), `--diarize <audio>`, `--hallucination-check <audio> [--language <code>]`
 (each line with the diarizer's speech under it, Whisper's window scores and
 words per second; for tuning made-up-line rules),
 `--voice-check <audio> <audio> …`, `--voice-windows [--snapshot <dir>]`
@@ -294,6 +297,22 @@ of a meeting while the menubar keeps saying "recording". The rules:
   an incomplete model. `LocalModel.downloadAllowed` (task-local, false in
   `--transcribe-file`) turns a missing model into an error. Check with
   `sandbox-exec -p '(version 1)(allow default)(deny network*)' <binary> --transcribe-file <audio>`.
+- **Updates** (`AppUpdate.swift`, which states the steps; `checkForUpdates`
+  / `CHECK_FOR_UPDATES`, default off; Settings › General › Updates): one
+  GET of the repository's latest release a day while on, and on Check Now.
+  Installing happens only after a click and only when nothing is recording,
+  transcribing or compressing (asked again right before the swap). The
+  download address is built from the version, never read from GitHub's
+  answer; the one redirect is followed by hand, to githubusercontent.com
+  over https only. What makes an update safe is `AppUpdate.verify`: bundle
+  id, Developer ID of the running copy's team, notarized, the release's
+  version. Never weaken it, never install on a failed check, and never make
+  installing automatic. The swap is one `replaceItemAt`; the reopened copy
+  waits for the instance lock (`relaunchKey`, at most 20 s). `ditto` (to
+  unpack) is the only program the app runs. A source build (no team)
+  doesn't update itself. The updater first ships in the release after
+  0.6.6, so an update can only be tried for real from that release to the
+  next one.
 - **HTTP goes through `HTTP.session`** (HTTPSession.swift): ephemeral, no URL
   cache, no cookies, refuses redirects. `URLSession.shared` persists request
   headers and bodies in `~/Library/Caches/<bundle id>/Cache.db` — that would

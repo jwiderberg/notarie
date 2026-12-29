@@ -32,6 +32,7 @@ import Testing
     writeTranscriptJSON|settings.writeTranscriptJSON|TRANSCRIPT_JSON|bool
     voiceMemoUsesAppleTranscript|settings.voiceMemoUsesAppleTranscript|VOICE_MEMO_TRANSCRIPT|bool
     dedupeStreams|settings.dedupeStreams|STT_DEDUPE_STREAMS|bool
+    checkForUpdates|settings.checkForUpdates|CHECK_FOR_UPDATES|bool
     ownerEmail|settings.ownerEmail|OWNER_EMAIL|email
     onboardingCompleted|settings.onboardingCompleted|-|bool
     openAIKey|OPENAI_API_KEY|OPENAI_API_KEY|secret
@@ -67,7 +68,7 @@ import Testing
     @Test func defaultDisplayIsFrozen() {
         let golden = [
             "(off)", "30", "10", "large-v3", "auto", "en", "0.2", "false", "off", "2",
-            "(none)", "taps", "true", "(all)", "false", "false", "false", "true", "false", "false", "false", "false", "(unset)",
+            "(none)", "taps", "true", "(all)", "false", "false", "false", "true", "false", "false", "false", "false", "false", "(unset)",
             "false", "(unset)",
         ]
         #expect(SettingKey.allCases.map(Self.defaultDisplay) == golden)

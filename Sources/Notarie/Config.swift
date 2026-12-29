@@ -178,6 +178,9 @@ enum Config {
     static func echoCancellationEnabled() -> Bool { get(Setting.echoCancellationEnabled) }
     static func markdownFullMeetingDetails() -> Bool { get(Setting.markdownFullMeetingDetails) }
     static func writeTranscriptJSON() -> Bool { get(Setting.writeTranscriptJSON) }
+    /// Whether the app asks GitHub for the latest release once a day
+    /// (CHECK_FOR_UPDATES, default off). See AppUpdate.swift.
+    static func checkForUpdates() -> Bool { get(Setting.checkForUpdates) }
 
     /// Days to keep recordings on disk before pruning. 0 disables pruning.
     /// Default 30. A transcript still owed to the folder is never pruned,

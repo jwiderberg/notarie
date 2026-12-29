@@ -1324,6 +1324,54 @@ if let idx = CommandLine.arguments.firstIndex(of: "--echo-cancel") {
 // Dev: report the mic/system envelope correlation for a stored recording,
 // to calibrate the duplicate-stream threshold (mr#10).
 //   notarie --dup-check <slug>
+// --update-check [--download <dir>]: what the updater would do, without
+// installing anything. Prints the latest release and whether it is newer;
+// with --download also fetches it into <dir>, unpacks it and checks its
+// signature against the team of the app given by --like <app> (the running
+// binary has no team in a debug build).
+// --update-verify <app> <version> --like <app>: the signature check alone.
+if CommandLine.arguments.contains("--update-check") || CommandLine.arguments.contains("--update-verify") {
+    let args = CommandLine.arguments
+    func value(_ flag: String) -> String? {
+        args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+    }
+    let like = value("--like").map { URL(fileURLWithPath: $0) }
+    let team = like.flatMap { AppUpdate.team(ofAppAt: $0) }
+    func check(_ app: URL, _ version: String) {
+        guard let team else { print("no --like app with a signing team: signature not checked"); return }
+        do {
+            try AppUpdate.verify(appAt: app, version: version, bundleID: "com.jwiderberg.notarie", team: team)
+            print("verified: \(app.lastPathComponent) is a notarized Notarie \(version) from team \(team)")
+        } catch {
+            print("REFUSED: \(error)")
+        }
+    }
+    if let idx = args.firstIndex(of: "--update-verify"), idx + 2 < args.count {
+        check(URL(fileURLWithPath: args[idx + 1]), args[idx + 2])
+        exit(0)
+    }
+    Task {
+        do {
+            let release = try await AppUpdate.latest()
+            print("latest release: \(release.version) (sha256 \(release.sha256.map { String($0.prefix(12)) + "…" } ?? "not listed")); this build: \(AppInfo.version); newer: \(AppUpdate.isNewer(release.version, than: AppInfo.version))")
+            print("can replace itself: \(AppUpdate.obstacle(bundle: Bundle.main.bundleURL, team: AppUpdate.team(ofAppAt: Bundle.main.bundleURL)) ?? "yes")")
+            if let dir = value("--download") {
+                let folder = URL(fileURLWithPath: dir, isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let zip = try await AppUpdate.download(release, into: folder)
+                print("downloaded \(zip.lastPathComponent)")
+                let app = try AppUpdate.unpack(zip, into: folder.appendingPathComponent("unpacked", isDirectory: true))
+                check(app, release.version)
+            }
+            exit(0)
+        } catch {
+            print("failed: \(error)")
+            exit(1)
+        }
+    }
+    dispatchMain()
+}
+
 // --clip-check <slug>: for each voice of a recording, the clip the play
 // button used to play (the start of its longest segment) and the one it
 // plays now, with the seconds of speech in each. Prints numbers only.

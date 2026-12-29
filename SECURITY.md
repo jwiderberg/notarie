@@ -71,9 +71,27 @@ changed in settings.
 
 ## Network access and stored data
 
-Notarie has no telemetry, analytics, crash reporting or update check. It
-connects to Hugging Face for model files, and to OpenAI when you use cloud
-transcription or test a key.
+Notarie has no telemetry, analytics or crash reporting. It connects to
+Hugging Face for model files, to OpenAI when you use cloud transcription or
+test a key, and to GitHub when you let it check for updates.
+
+Checking for updates is off by default. With "Check for updates" on in
+Settings › General, Notarie asks GitHub once a day for this repository's
+latest release, and once whenever you press Check Now. The request carries
+no version number and no identifier. GitHub sees the address it comes from
+and the client name "Notarie".
+
+An update is installed only after you click to install it, and never while a
+recording or a transcription is running. Notarie downloads the release's zip
+from GitHub, compares it with the SHA-256 the release lists and unpacks it.
+Before anything is replaced, the unpacked app must be Notarie, signed with a
+Developer ID of the same team as the copy you are running, notarized by
+Apple, and a newer version. A file that fails any of these is discarded and
+the installed app is left as it was. This check does not depend on GitHub or
+the network being honest. It does depend on the Developer ID key, as
+described under Releases. Only the app itself is replaced. Recordings,
+settings, voiceprints, keys and permissions are not touched. A copy built
+from source has no Developer ID to compare with and does not update itself.
 
 The speech and speaker models are downloaded from Hugging Face the first time
 they are used. A speech model that is complete on disk is loaded from there
@@ -136,7 +154,8 @@ titles, file paths and error details are not readable there. The log can be
 read by administrator accounts on the Mac and is part of a sysdiagnose, so
 look through one before you send it to anyone.
 
-Notarie runs no shell commands and loads no plug-ins. `scripts/make-app.sh`
+Notarie runs no shell commands and loads no plug-ins. The one program it
+starts is macOS's own `/usr/bin/ditto`, to unpack an update you asked for. `scripts/make-app.sh`
 also refuses to build an app that links the prebuilt native text-processing
 library an earlier version of a dependency shipped.
 

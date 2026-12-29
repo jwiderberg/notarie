@@ -84,6 +84,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case writeTranscriptJSON
     case voiceMemoUsesAppleTranscript
     case dedupeStreams
+    case checkForUpdates
     case ownerEmail
     case onboardingCompleted
     case openAIKey
@@ -118,6 +119,7 @@ enum SettingKey: String, CaseIterable, Sendable {
         case .writeTranscriptJSON: return AnySettingSpec(Setting.writeTranscriptJSON)
         case .voiceMemoUsesAppleTranscript: return AnySettingSpec(Setting.voiceMemoUsesAppleTranscript)
         case .dedupeStreams: return AnySettingSpec(Setting.dedupeStreams)
+        case .checkForUpdates: return AnySettingSpec(Setting.checkForUpdates)
         case .ownerEmail: return AnySettingSpec(Setting.ownerEmail)
         case .onboardingCompleted: return AnySettingSpec(Setting.onboardingCompleted)
         case .openAIKey: return AnySettingSpec(Setting.openAIKey)
@@ -348,6 +350,9 @@ enum Setting {
         .voiceMemoUsesAppleTranscript, env: "VOICE_MEMO_TRANSCRIPT", default: false,
         alsoTrue: ["apple"], alsoFalse: ["whisper"],
         "Keep the iPhone's own transcript for imported Voice Memos instead of the default model.")
+    static let checkForUpdates: SettingSpec<Bool> = .bool(
+        .checkForUpdates, env: "CHECK_FOR_UPDATES", default: false,
+        "Ask GitHub once a day whether there is a newer release. Nothing is installed without a click.")
     static let dedupeStreams: SettingSpec<Bool> = .bool(
         .dedupeStreams, env: "STT_DEDUPE_STREAMS", default: false,
         "Transcribe only the mic when both streams are near-duplicates (loses Me/Them).")

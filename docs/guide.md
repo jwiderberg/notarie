@@ -374,7 +374,8 @@ Audio, transcripts and calendar data stay on your Mac. The only exception is
 cloud transcription: when a cloud model is used for a recording, that
 recording's audio goes to OpenAI with your key. "Test Key" in Settings ›
 Cloud uses the key to request OpenAI's model list. It does not send audio or
-transcript text. Notarie has no telemetry or analytics.
+transcript text. Notarie has no telemetry or analytics. It asks GitHub for
+new releases only when you turn that on or press Check Now (see [Updates](#updates)).
 
 The models are downloaded from Hugging Face on first use
 (`argmaxinc/whisperkit-coreml` and `FluidInference/speaker-diarization-coreml`).
@@ -460,6 +461,24 @@ background, and the list updates as memos arrive.
 
 Settings are changed in the app (menu bar › Settings…). Developers can also
 change them from Terminal; see [Settings from the command line](development.md#settings-from-the-command-line).
+
+## Updates
+
+Notarie does not look for updates unless you ask it to. In Settings ›
+General, under Updates, press Check Now to ask once, or turn on "Check for
+updates" to have it ask GitHub once a day.
+
+When a newer release exists, Settings and the menu show "Update to Notarie
+…". Click it and Notarie downloads the release, checks that it is signed by
+the same developer and notarized by Apple, replaces itself and reopens.
+Your recordings, transcripts, settings, voices and permissions stay as they
+are. It never updates on its own, and it won't while it is recording or
+transcribing.
+
+A copy you built from source doesn't update itself; build it again. If
+Notarie says it can't change the folder it is in, download the new version
+from the [releases page](https://github.com/jwiderberg/notarie/releases/latest)
+and replace the app by hand.
 
 ## Uninstall
 

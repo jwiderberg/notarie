@@ -81,6 +81,10 @@ System Settings to allow recording the Mac's audio. The release is signed and
 notarized by Apple. To check a download or build it yourself, see
 [docs/development.md](docs/development.md).
 
+To update, turn on "Check for updates" in Settings › General, or press Check
+Now there. When a newer release exists, Notarie offers to install it and
+reopens. Your recordings, settings and permissions are kept.
+
 ## Use
 
 Join the call, click the Notarie icon in the menu bar and choose Start Recording…. Pick
@@ -144,7 +148,8 @@ Recording, transcription and speaker recognition run on your Mac. Audio is
 sent out only if you choose cloud transcription for a recording, and then
 only to OpenAI with your own key. Voiceprints for voice recognition are off
 by default, encrypted and never leave the Mac. The speech models are
-downloaded from Hugging Face on first use. Details are in the
+downloaded from Hugging Face on first use. Checking for updates is off by
+default. Details are in the
 [user guide](docs/guide.md#privacy) and [SECURITY.md](SECURITY.md).
 
 ## Compared with other tools

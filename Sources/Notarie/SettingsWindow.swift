@@ -313,6 +313,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private static let messageWidth = SettingsUI.groupWidth - 28
 
     private let onRunSetup: () -> Void
+    private let updater: Updater?
+    private let onInstallUpdate: () -> Void
     private let onOpenVoices: () -> Void
     private let voicesSummary: () -> String?
     private let onClose: () -> Void
@@ -334,6 +336,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
     private let launchAtLoginMessage = SettingsUI.messageLabel(width: messageWidth)
     private let detailsCheckbox = SettingsUI.toggle("Add meeting details")
     private let jsonCheckbox = SettingsUI.toggle("Also save a JSON file")
+    private let updatesCheckbox = SettingsUI.toggle("Check for updates")
+    private let updateButton = NSButton(title: "Check Now", target: nil, action: nil)
+    private let updateStatus = SettingsUI.note("")
+    private let updateMessage = SettingsUI.messageLabel(width: messageWidth)
 
     // Transcription
     private let modelPopup = NSPopUpButton()
@@ -393,7 +399,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     /// `voicesSummary` is the line beside Open Voices… (nil: nothing stored).
     init(onRunSetup: @escaping () -> Void, onOpenVoices: @escaping () -> Void = {},
-         voicesSummary: @escaping () -> String? = { nil }, onClose: @escaping () -> Void) {
+         voicesSummary: @escaping () -> String? = { nil }, updater: Updater? = nil,
+         onInstallUpdate: @escaping () -> Void = {}, onClose: @escaping () -> Void) {
+        self.updater = updater
+        self.onInstallUpdate = onInstallUpdate
         self.onRunSetup = onRunSetup
         self.onOpenVoices = onOpenVoices
         self.voicesSummary = voicesSummary
@@ -511,6 +520,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
         wire(keepDaysPopup, #selector(keepDaysChanged), width: 220)
         wire(autoStopPopup, #selector(autoStopChanged), width: 220)
         wire(launchAtLoginCheckbox, #selector(launchAtLoginToggled))
+        wire(updatesCheckbox, #selector(updatesToggled))
+        // Its title changes ("Check Now", "Update to 0.7.0…"), so it gets
+        // its width before it goes into a row.
+        wire(updateButton, #selector(updateButtonPressed), width: 170)
         let rerun = NSButton(title: "Run Setup Again…", target: self, action: #selector(runSetupAgain))
         return groups([
             SettingsUI.group("Transcripts", [
@@ -530,6 +543,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
             SettingsUI.group("Startup", [
                 SettingsUI.row("Open at login", status: launchAtLoginStatus, control: launchAtLoginCheckbox, below: [launchAtLoginMessage]),
                 SettingsUI.row("Setup", note: "Asks for the folder and the permissions again.", control: rerun),
+            ]),
+            SettingsUI.group("Updates", [
+                SettingsUI.row("Check for updates", note: "Once a day, asks GitHub whether there is a newer version. Nothing about you or your recordings is sent, and nothing is installed without a click.",
+                               control: updatesCheckbox, below: [updateMessage]),
+                SettingsUI.row("Version", status: updateStatus, control: updateButton),
             ]),
         ])
     }
@@ -554,6 +572,38 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTa
              current: Config.autoStopSilenceMinutes(), title: NumberChoices.autoStopTitle)
         SettingsUI.show(autoStopMessage, info: SettingsUI.overrideNote(for: .autoStopSilenceMinutes))
         reloadLaunchAtLogin()
+        reloadUpdates()
+    }
+
+    /// The Updates group, from what the updater knows now. AppDelegate
+    /// calls it whenever that changes.
+    func reloadUpdates() {
+        updatesCheckbox.state = Config.checkForUpdates() ? .on : .off
+        SettingsUI.show(updateMessage, info: SettingsUI.overrideNote(for: .checkForUpdates))
+        guard let updater else {
+            updateStatus.stringValue = "\(SettingsUI.appName) \(AppInfo.version)"
+            updateButton.isEnabled = false
+            return
+        }
+        updateStatus.stringValue = updater.summary
+        if case .failed = updater.status { updateStatus.textColor = .systemRed } else { updateStatus.textColor = .secondaryLabelColor }
+        updateButton.title = updater.available.map { "Update to \($0.version)…" } ?? "Check Now"
+        updateButton.isEnabled = !updater.isWorking
+    }
+
+    @objc private func updatesToggled() {
+        Settings.shared.set(Setting.checkForUpdates, updatesCheckbox.state == .on)
+        updater?.settingChanged()
+        reloadUpdates()
+    }
+
+    @objc private func updateButtonPressed() {
+        guard let updater else { return }
+        if updater.available != nil {
+            onInstallUpdate()
+        } else {
+            Task { await updater.check() }
+        }
     }
 
     private func fill(_ popup: NSPopUpButton, _ values: [Int], current: Int, title: (Int) -> String) {

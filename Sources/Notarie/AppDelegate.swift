@@ -117,6 +117,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         queue.progressed = { [weak self] in self?.showTranscriptionProgress() }
         return queue
     }()
+    // Updates from the GitHub releases (AppUpdate.swift): the daily check
+    // while the setting is on, and the release to offer.
+    private lazy var updater: Updater = {
+        let updater = Updater()
+        updater.changed = { [weak self] in
+            self?.refreshStatusItem()
+            self?.settingsWindow?.reloadUpdates()
+        }
+        return updater
+    }()
     // The compression tail of the job that just finished transcribing;
     // quitting waits for it.
     private var compressionTask: Task<Void, Never>?
@@ -213,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.restartCalendarPolling() }
         }
         startDeliveryRetryTimer()
+        updater.settingChanged()
         // Recovery before pruning: an interrupted recording has no
         // transcript yet, and pruning must see it as the finished slot it
         // is about to become, not as stale audio.
@@ -283,7 +294,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var acquireInstanceLockResult: InstanceLockResult = .failed("not attempted")
 
     private func acquireInstanceLock() -> InstanceLockResult {
-        let result = tryAcquireInstanceLock()
+        var result = tryAcquireInstanceLock()
+        // Opened by the copy this one replaced (an update): that copy is
+        // quitting and still holds the lock for a moment. Wait for it, a
+        // bounded time, before saying "already running".
+        let defaults = UserDefaults.standard
+        let wait = AppUpdate.lockWait(until: defaults.double(forKey: AppUpdate.relaunchKey))
+        defaults.removeObject(forKey: AppUpdate.relaunchKey)
+        if case .heldByOther = result, wait > 0 {
+            let deadline = Date().addingTimeInterval(wait)
+            while case .heldByOther = result, Date() < deadline {
+                usleep(250_000)
+                result = tryAcquireInstanceLock()
+            }
+        }
         acquireInstanceLockResult = result
         return result
     }
@@ -625,6 +649,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(.separator())
             if let voices = makeVoicesMenuItem() {
                 menu.addItem(voices)
+            }
+            if let release = updater.available {
+                menu.addItem(NSMenuItem(title: "Update to Notarie \(release.version)…", action: #selector(installUpdate), keyEquivalent: ""))
             }
             menu.addItem(
                 NSMenuItem(
@@ -1255,6 +1282,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: Updates
+
+    /// Nothing is being recorded, transcribed or compressed, so the app
+    /// can be replaced and reopened.
+    private var isIdleForUpdate: Bool {
+        !session.isRunning && stopTask == nil && !transcriptions.isBusy && compressionTask == nil
+    }
+
+    /// The menu's and Settings' "Update to …": asks, then downloads,
+    /// checks, replaces the app and reopens it.
+    @objc private func installUpdate() {
+        guard let release = updater.available else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        guard isIdleForUpdate else {
+            alert.messageText = "Notarie is recording or transcribing."
+            alert.informativeText = "Update when it has finished."
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+            return
+        }
+        if let obstacle = AppUpdate.obstacle(bundle: Bundle.main.bundleURL, team: AppUpdate.team(ofAppAt: Bundle.main.bundleURL)) {
+            alert.messageText = "Notarie \(release.version) is available."
+            alert.informativeText = obstacle
+            alert.addButton(withTitle: "Open Releases Page")
+            alert.addButton(withTitle: "Cancel")
+            if alert.runModal() == .alertFirstButtonReturn,
+               let page = URL(string: "https://github.com/\(AppUpdate.repository)/releases/latest") {
+                NSWorkspace.shared.open(page)
+            }
+            return
+        }
+        alert.messageText = "Update to Notarie \(release.version)?"
+        alert.informativeText = "Notarie downloads the new version, checks that it comes from the same developer, and reopens. Your recordings, settings and permissions stay as they are."
+        alert.addButton(withTitle: "Update")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task { @MainActor [self] in
+            if await updater.install(stillIdle: { [weak self] in self?.isIdleForUpdate ?? false }) {
+                reopenAfterUpdate()
+            } else {
+                let failed = NSAlert()
+                failed.alertStyle = .warning
+                failed.messageText = "The update was not installed."
+                failed.informativeText = updater.summary
+                failed.addButton(withTitle: "OK")
+                failed.runModal()
+            }
+        }
+    }
+
+    /// The app on disk is the new version now: open it and quit. The new
+    /// copy waits for this one to release the instance lock.
+    private func reopenAfterUpdate() {
+        UserDefaults.standard.set(Date().timeIntervalSince1970 + AppUpdate.relaunchWait, forKey: AppUpdate.relaunchKey)
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
+            let failed = error != nil
+            Task { @MainActor in
+                if failed {
+                    UserDefaults.standard.removeObject(forKey: AppUpdate.relaunchKey)
+                    let alert = NSAlert()
+                    alert.messageText = "The update is installed."
+                    alert.informativeText = "Notarie couldn't reopen itself. Open it again from the Applications folder."
+                    alert.addButton(withTitle: "Quit")
+                    alert.runModal()
+                }
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
     // MARK: Settings + first-run setup
 
     @objc private func showSettings() {
@@ -1262,6 +1363,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onRunSetup: { [weak self] in self?.showOnboarding() },
             onOpenVoices: { [weak self] in self?.showVoices() },
             voicesSummary: { Self.voicesSummary() },
+            updater: updater,
+            onInstallUpdate: { [weak self] in self?.installUpdate() },
             onClose: { [weak self] in
                 self?.settingsWindow = nil
                 self?.refreshStatusItem()
