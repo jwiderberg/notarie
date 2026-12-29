@@ -408,8 +408,9 @@ of a meeting while the menubar keeps saying "recording". The rules:
   The clip a play button plays is chosen from the sound (`VoiceClip`):
   a segment's times don't say where its speech is (Whisper stretches two
   words over 30 s), so the voice's wordiest segments are listened to and
-  the 8 s with the most lasting sound are played. Never go back to "the
-  start of the longest segment".
+  the 8 s with the most lasting sound are played, where sound counts only
+  at twice the place's background level (a steady hum is not speech).
+  Never go back to "the start of the longest segment".
   `SpeakerSuggestions` lists names to pick (invitees, call window, people
   named before; "Last, First" turned round, first.last@ addresses read as
   names); they are never filled in or applied. With `suggestInvitees`

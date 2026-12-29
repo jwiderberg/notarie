@@ -44,6 +44,21 @@ import Testing
         #expect(VoiceClip.speech(quiet).filter { $0 }.count == 30)
     }
 
+    @Test("a steady hum is no speech, however loud; the voice over it is")
+    func speechStandsOutFromTheBackground() throws {
+        // A room recorded through the call: hum at 0.008 all the way,
+        // which clears the fixed bar, and a voice from 18 s to 28 s.
+        var levels = [Float](repeating: 0.008, count: 300)
+        for i in 180..<280 { levels[i] = 0.02 }
+        let speech = VoiceClip.speech(levels)
+        #expect(speech[0..<180].allSatisfy { !$0 })
+        #expect(speech[180..<280].allSatisfy { $0 })
+        let found = try #require(VoiceClip.best(levels: levels))
+        #expect(found.frames.lowerBound >= 178 && found.frames.upperBound <= 284)
+        // Hum alone: nothing to choose, so the caller keeps its fallback.
+        #expect(VoiceClip.best(levels: [Float](repeating: 0.02, count: 300)) == nil)
+    }
+
     @Test("the clip is the stretch with the most speech, starting just before it")
     func theClipIsWhereTheSpeechIs() throws {
         // 30 s: two words at 2 s, then a long answer from 14 s to 26 s.

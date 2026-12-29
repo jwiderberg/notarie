@@ -10,8 +10,10 @@
 // played, starting just before the first of it (`best`, `choose`).
 //
 // Speech here means sound that lasts: 100 ms frames above a level set from
-// the loudest frames, in runs of 300 ms or more. A click or a key press is
-// loud for one frame and doesn't count.
+// the loudest frames and at least twice the place's own background, in
+// runs of 300 ms or more. A click or a key press is loud for one frame and
+// doesn't count; neither does a hum that never lets up (a hearing room
+// heard through a call gave a clip Whisper found no word in).
 //
 
 import AVFoundation
@@ -59,7 +61,13 @@ enum VoiceClip {
         // own loudest frames, but never one that room noise clears.
         let sorted = levels.sorted()
         let high = sorted[min(sorted.count - 1, sorted.count * 95 / 100)]
-        let bar = min(0.01, max(0.003, high * 0.2))
+        // And it has to stand out from the place's own background: in a
+        // recording of a room, the hum between sentences clears a fixed
+        // bar all the time, and the clip chosen was hum. Twice the level of
+        // the quietest tenth of the frames; speech has gaps that quiet,
+        // steady noise doesn't rise above its own floor.
+        let floor = sorted[sorted.count / 10]
+        let bar = max(min(0.01, max(0.003, high * 0.2)), floor * 2)
         var out = [Bool](repeating: false, count: levels.count)
         var runStart: Int?
         for i in 0...levels.count {
