@@ -163,10 +163,12 @@ struct SlotResults: Codable, Sendable {
         /// The name the calendar or the call window gives it.
         let knownName: String?
         let seconds: Float
-        /// Its longest segment, at most `maxClipSeconds`, in its own file's
-        /// time.
+        /// The first `maxClipSeconds` of its wordiest segment, in its own
+        /// file's time: what is played when the audio can't say better.
         let clipStart: Float
         let clipEnd: Float
+        /// Where its speech is to be looked for (VoiceClip.swift).
+        let places: [VoiceClip.Place]
 
         var suggestedName: String? { name ?? knownName }
     }
@@ -223,14 +225,16 @@ struct SlotResults: Codable, Sendable {
     func voices(_ meta: RecordingMeta) -> [Voice] {
         let labels = labels(meta, names: [:])
         return segmentsByKey(meta).map { key, list in
-            let longest = list.max { $0.end - $0.start < $1.end - $1.start } ?? list[0]
+            let places = VoiceClip.places(list)
+            let first = places.first ?? VoiceClip.Place(start: Double(list[0].start), end: Double(list[0].end))
             let id = list[0].speaker
             let isMic = SpeakerKey.isMic(key)
             return Voice(
                 key: key, label: isMic ? labels.mic(id) : labels.system(id), name: names[key],
                 knownName: isMic ? nil : labels.knownName(id),
                 seconds: list.reduce(0) { $0 + max(0, $1.end - $1.start) },
-                clipStart: longest.start, clipEnd: min(longest.end, longest.start + Self.maxClipSeconds))
+                clipStart: Float(first.start), clipEnd: Float(min(first.end, first.start + Double(Self.maxClipSeconds))),
+                places: places)
         }
         .sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.key < $1.key }
     }

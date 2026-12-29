@@ -1324,6 +1324,41 @@ if let idx = CommandLine.arguments.firstIndex(of: "--echo-cancel") {
 // Dev: report the mic/system envelope correlation for a stored recording,
 // to calibrate the duplicate-stream threshold (mr#10).
 //   notarie --dup-check <slug>
+// --clip-check <slug>: for each voice of a recording, the clip the play
+// button used to play (the start of its longest segment) and the one it
+// plays now, with the seconds of speech in each. Prints numbers only.
+if let idx = CommandLine.arguments.firstIndex(of: "--clip-check") {
+    let args = CommandLine.arguments
+    guard idx + 1 < args.count else {
+        FileHandle.standardError.write(Data("usage: --clip-check <slug>\n".utf8))
+        exit(2)
+    }
+    let slot = Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent(args[idx + 1], isDirectory: true))
+    guard let meta = try? Outbox.readMeta(from: slot.metaURL), let results = try? SlotResults.read(slot) else {
+        FileHandle.standardError.write(Data("no meta.json or results.json for that slug\n".utf8))
+        exit(1)
+    }
+    func speechSeconds(_ url: URL, _ place: VoiceClip.Place) -> Double {
+        guard let file = try? AVAudioFile(forReading: url) else { return 0 }
+        return Double(VoiceClip.speech(VoiceClip.levels(of: file, in: place)).filter { $0 }.count) * VoiceClip.frameSeconds
+    }
+    for voice in results.voices(meta) {
+        let url = SpeakerKey.isMic(voice.key) ? slot.micAudioReadURL : slot.systemAudioReadURL
+        let segments = (SpeakerKey.isMic(voice.key) ? results.mic : results.system).flatMap(\.segments)
+        let id = voice.key.split(separator: ":", omittingEmptySubsequences: false).dropFirst().first.map(String.init) ?? ""
+        let own = segments.filter { ($0.speaker ?? "") == id }
+        let longest = own.max { $0.end - $0.start < $1.end - $1.start }
+        let old = longest.map { VoiceClip.Place(start: Double($0.start), end: Double(min($0.end, $0.start + 8))) }
+        let started = Date()
+        let new = VoiceClip.choose(url: url, places: voice.places)
+        let took = Date().timeIntervalSince(started)
+        let oldText = old.map { String(format: "%6.1f–%6.1f speech %.1f s", $0.start, $0.end, speechSeconds(url, $0)) } ?? "none"
+        let newText = new.map { String(format: "%6.1f–%6.1f speech %.1f s", $0.start, $0.end, speechSeconds(url, $0)) } ?? "nothing found, the old clip is kept"
+        print("\(voice.key.padding(toLength: 9, withPad: " ", startingAt: 0)) before: \(oldText)   now: \(newText)   (\(String(format: "%.2f", took)) s to choose)")
+    }
+    exit(0)
+}
+
 if let idx = CommandLine.arguments.firstIndex(of: "--dup-check") {
     let args = CommandLine.arguments
     guard idx + 1 < args.count else {

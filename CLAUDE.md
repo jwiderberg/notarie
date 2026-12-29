@@ -50,7 +50,7 @@ module). CI runs `swift test` directly. Suites: Smoke, Lifecycle,
 TranscriptBuilder (fixtures in `TranscriptBuilderFixtures.swift`, shared
 with `--cleanup-test`), TranscriberWindow, CaptureSupport, Settings
 (+ SettingsParser, serialized because it sets environment variables),
-PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue. Add tests with any logic
+PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue, VoiceClip. Add tests with any logic
 change.
 
 Requires Swift 6.2+ (Xcode 26, which runs on macOS 15.6+) to build; the app
@@ -86,7 +86,8 @@ No TCC needed (`swift run notarie …`):
 stdin), `--transcribe <audio> [--model <id>]`, `--retranscribe <slug> [--model <id>]`
 (a cloud `--model` is the consent to send that audio), `--probe-language <slug>`
 (per-stream language scores + decision, for calibrating `STT_LANGUAGE_MARGIN`),
-`--detect-lang <audio>`, `--dup-check <slug>`, `--diarize <audio>`, `--hallucination-check <audio> [--language <code>]`
+`--detect-lang <audio>`, `--dup-check <slug>`, `--clip-check <slug>`
+(each voice's clip before and now, with the seconds of speech in it), `--diarize <audio>`, `--hallucination-check <audio> [--language <code>]`
 (each line with the diarizer's speech under it, Whisper's window scores and
 words per second; for tuning made-up-line rules),
 `--voice-check <audio> <audio> …`, `--voice-windows [--snapshot <dir>]`
@@ -385,6 +386,11 @@ of a meeting while the menubar keeps saying "recording". The rules:
   every transcription; a re-transcription carries names to the voice that
   shares more than half of the speech in both directions. Anything that
   stores a key must store the generation and pass it to `rename`.
+  The clip a play button plays is chosen from the sound (`VoiceClip`):
+  a segment's times don't say where its speech is (Whisper stretches two
+  words over 30 s), so the voice's wordiest segments are listened to and
+  the 8 s with the most lasting sound are played. Never go back to "the
+  start of the longest segment".
   `SpeakerSuggestions` lists names to pick (invitees, call window, people
   named before; "Last, First" turned round, first.last@ addresses read as
   names); they are never filled in or applied. With `suggestInvitees`

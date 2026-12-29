@@ -387,7 +387,8 @@ final class RecordingsWindowController: NSWindowController, NSWindowDelegate, NS
         for voice in found.voices {
             let onMic = SpeakerKey.isMic(voice.key)
             let play = SettingsUI.playButton("Play \(voice.label)") { [weak self] in
-                self?.player.play(slug: item.slug, onMic: onMic, from: Double(voice.clipStart), to: Double(voice.clipEnd))
+                self?.player.play(slug: item.slug, onMic: onMic, from: Double(voice.clipStart), to: Double(voice.clipEnd),
+                                  places: voice.places)
             }
             play.isEnabled = ClipPlayer.hasAudio(slug: item.slug, onMic: onMic)
             play.toolTip = play.isEnabled ? "Play a few seconds of this voice" : "The audio isn't kept any more"

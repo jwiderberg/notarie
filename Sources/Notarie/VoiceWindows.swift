@@ -27,9 +27,38 @@ final class ClipPlayer {
         return onMic ? slot.micAudioReadURL : slot.systemAudioReadURL
     }
 
-    func play(slug: String, onMic: Bool, from start: Double, to end: Double) {
+    /// The clips already chosen, by file and places: listening for the
+    /// speech reads up to a few minutes of audio.
+    private var chosen: [String: VoiceClip.Place] = [:]
+    private var request = 0
+
+    /// Plays the part of `places` with the most speech in it (`from`…`to`
+    /// when there is none to be found, or no places are given: then the
+    /// speech is looked for in `from`…`to` itself).
+    func play(slug: String, onMic: Bool, from fallbackStart: Double, to fallbackEnd: Double, places: [VoiceClip.Place] = []) {
         stop()
-        guard allowed(), end > start, let player = try? AVAudioPlayer(contentsOf: Self.url(slug: slug, onMic: onMic)) else {
+        let url = Self.url(slug: slug, onMic: onMic)
+        let fallback = VoiceClip.Place(start: fallbackStart, end: fallbackEnd)
+        let places = places.isEmpty ? [fallback] : places
+        let key = url.path + places.map { " \($0.start)-\($0.end)" }.joined()
+        request += 1
+        let mine = request
+        if let known = chosen[key] {
+            start(url: url, from: known.start, to: known.end)
+            return
+        }
+        Task { [weak self] in
+            let found = await Task.detached(priority: .userInitiated) { VoiceClip.choose(url: url, places: places) }.value
+            // Another clip was asked for, or Stop, while this one was looked for.
+            guard let self, self.request == mine else { return }
+            let clip = found ?? fallback
+            self.chosen[key] = clip
+            self.start(url: url, from: clip.start, to: clip.end)
+        }
+    }
+
+    private func start(url: URL, from start: Double, to end: Double) {
+        guard allowed(), end > start, let player = try? AVAudioPlayer(contentsOf: url) else {
             NSSound.beep()
             return
         }
@@ -45,6 +74,7 @@ final class ClipPlayer {
     }
 
     func stop() {
+        request += 1
         stopTimer?.invalidate()
         stopTimer = nil
         player?.stop()
