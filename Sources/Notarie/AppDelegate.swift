@@ -1215,7 +1215,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) async {
         queuedTranscriptionTitleForQuit = title
         // Resolved when the job is queued, so a settings change while it
-        // waits doesn't switch engines under it.
+        // waits doesn't switch engines under it. The one exception is in
+        // runTranscription: cloud turned off while it waited.
         let model = model ?? Config.defaultModel()
         let previous = transcribeChain
         if previous != nil {
@@ -1247,6 +1248,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model: TranscriptionModel,
         language: LanguageChoice? = nil
     ) async {
+        let queued = model
+        let model = queued.whenRun(cloudAvailable: Config.cloudTranscriptionAvailable())
+        if model != queued {
+            appLog.notice("transcription: cloud transcription was turned off while \(slot.slug, privacy: .public) waited; using \(model.rawValue, privacy: .public) on this Mac")
+        }
         transcribingTitle = title
         transcribingSlug = slot.slug
         transcribeProgressPct = 0

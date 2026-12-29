@@ -7,6 +7,14 @@ import Testing
         #expect(TranscriptionModel.default == .largeV3)
     }
 
+    @Test("a job queued for the cloud runs on this Mac when cloud transcription was turned off meanwhile")
+    func cloudIsCheckedAgainWhenAJobStarts() {
+        #expect(TranscriptionModel.openAIDiarize.whenRun(cloudAvailable: true) == .openAIDiarize)
+        #expect(TranscriptionModel.openAIDiarize.whenRun(cloudAvailable: false) == .largeV3)
+        #expect(TranscriptionModel.turbo.whenRun(cloudAvailable: false) == .turbo)
+        #expect(TranscriptionModel.openAIDiarize.whenRun(cloudAvailable: false).engine == .whisperKit)
+    }
+
     @Test("a recording's folder is named in local time, like its transcript")
     func slugUsesLocalTime() throws {
         let dubai = try #require(TimeZone(identifier: "Asia/Dubai"))

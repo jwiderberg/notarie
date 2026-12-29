@@ -86,6 +86,15 @@ enum TranscriptionModel: String, CaseIterable, Codable, Sendable {
     }
 
     var whisperKitName: String { rawValue }
+
+    /// The model a job in the app runs with, decided when it starts: a
+    /// cloud model only while cloud transcription is still on and has a
+    /// key, else the local default. A job can wait behind another one, and
+    /// turning cloud transcription off in that time must keep its audio on
+    /// the Mac.
+    func whenRun(cloudAvailable: Bool) -> TranscriptionModel {
+        engine == .openAI && !cloudAvailable ? .default : self
+    }
 }
 
 final class Transcriber: @unchecked Sendable {
