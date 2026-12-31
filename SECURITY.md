@@ -65,7 +65,7 @@ a date or a broken field. HTML and images in a title, in the invite notes or
 in the speech are written so that a notes app shows them as text and loads
 nothing. Links stay clickable. If you find a gap here, please report it.
 
-Someone watching the network sees HTTPS traffic to the two services below and
+Someone watching the network sees HTTPS traffic to the services below and
 nothing else. The server addresses are fixed in the code and cannot be
 changed in settings.
 
