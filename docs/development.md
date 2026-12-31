@@ -165,6 +165,7 @@ model means adding one entry there. The script needs only Python 3.
 
 ```sh
 bash scripts/stt-bench-setup.sh                            # builds and downloads the engines, about 8 GB in ~/Library/Caches/notarie-stt-bench
+bash scripts/stt-bench-setup.sh tinyasr                    # one engine alone; tinyasr also needs cargo (Rust) and ffmpeg
 python3 scripts/stt-bench.py engines                       # what is defined and what is missing
 python3 scripts/stt-bench.py fleurs ar_eg 25 ~/stt/fleurs  # public clips with references (FLEURS), levelled with ffmpeg
 python3 scripts/stt-bench.py run ~/stt/fleurs --out ~/stt/out --engines whisper-large-v3,cohere-2.0

@@ -28,5 +28,10 @@
     "needs": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "{cache}/models/cohere-2.0-nano/q8"],
     "cmd": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "cohere-transcribe", "{audio}", "--model", "2.0-nano",
             "--model-dir", "{cache}/models/cohere-2.0-nano/q8", "--language", "{language}", "--no-word-timestamps"]
+  },
+  "tinyasr": {
+    "about": "tinyasr (github.com/dkaraush/tinyasr): INT4 Zipformer models of 30 to 38 MiB, one per language group, through scripts/stt-bench-tinyasr.sh. It takes one language per recording; without one its own detector picks among {languages}.",
+    "needs": ["{cache}/tinyasr-cli/tinyasr-cli", "{cache}/tinyasr/models/en-es-it-pt.tzf"],
+    "cmd": ["bash", "{repo}/scripts/stt-bench-tinyasr.sh", "{audio}", "{language}", "{languages}"]
   }
 }

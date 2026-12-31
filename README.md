@@ -169,6 +169,36 @@ default. Details are in the
 
 Prices as of December 2026.
 
+## Speech models compared
+
+Notarie transcribes with Whisper Large v3. I measured it against other models
+that run on a Mac, on the same clips: 25 read sentences each in English,
+Arabic and Swedish from the public [FLEURS](https://huggingface.co/datasets/google/fleurs)
+set. The figure is the word error rate, the share of words that came out
+wrong, so lower is better.
+
+| Model | Size on disk | English | Arabic | Swedish | Speed |
+| --- | --- | --- | --- | --- | --- |
+| Whisper Large v3 (what Notarie uses) | 2.9 GB | 6.3 % | 8.6 % | 11.1 % | 3× |
+| Whisper Large v3 Turbo (can be chosen in Settings) | 3.0 GB | 5.2 % | 9.4 % | 12.2 % | 2× |
+| [Cohere Transcribe 2.0](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml) | 4.6 GB | 4.1 % | 2.4 % | no Swedish | 16× |
+| [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) | 1.5 GB | 5.0 % | 3.4 % | no Swedish | 48× |
+| [tinyasr](https://github.com/dkaraush/tinyasr) | 37 to 48 MB per language group | 8.1 % | 5.2 % | 16.9 % | 61× |
+
+Speed is how many times faster than the recording a 15-minute meeting was
+transcribed on a MacBook Pro with an M3 Max, loading the model included.
+Measured in December 2026.
+
+Read sentences are easier than meetings. On two real meeting recordings,
+which have no reference text to score against, tinyasr wrote about a third of
+the words Whisper wrote and left whole minutes empty. It also takes one
+language per recording, while Notarie's Whisper setup follows a call that
+switches language. The Cohere models have no Swedish. That is why Notarie
+stays on Whisper for now.
+
+The comparison can be repeated and extended with `scripts/stt-bench.py`,
+described in [Building and developing](docs/development.md).
+
 ## Documentation
 
 - [User guide](docs/guide.md): recording, speakers and voice recognition,
