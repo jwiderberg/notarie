@@ -68,6 +68,18 @@ import Testing
 
     // MARK: labels
 
+    @Test("a window picked by hand is the only one read: when it closes, another meeting's window is not read instead")
+    func aClosedPickIsNotReplaced() {
+        // Two meetings; the user picked 7, the automatic match is 9.
+        #expect(CallWindowMatcher.read(picked: 7, automatic: 9, pickedByHand: true) == 7)
+        // 7 closes: nothing is read, not meeting 9.
+        #expect(CallWindowMatcher.read(picked: nil, automatic: 9, pickedByHand: true) == nil)
+        #expect(CallWindowMatcher.read(picked: Int?.none, automatic: nil, pickedByHand: true) == nil)
+        // Automatic: the best match, or nothing.
+        #expect(CallWindowMatcher.read(picked: nil, automatic: 9, pickedByHand: false) == 9)
+        #expect(CallWindowMatcher.read(picked: Int?.none, automatic: nil, pickedByHand: false) == nil)
+    }
+
     @Test("a picked browser window is the pick only while its tab is in front; a call app's window always")
     func aPickedBrowserWindowFollowsItsTab() {
         let chrome = "com.google.Chrome"

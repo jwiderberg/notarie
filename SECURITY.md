@@ -121,8 +121,11 @@ looks for the meeting window of Zoom, Teams, Webex or Google Meet,
 screenshots that window and no other, reads the text with Apple Vision on the
 Mac and discards the image. A browser window counts only while the meeting's
 tab is in front, and this is checked before every screenshot. If you pick a
-window yourself in the menu, that window is read. A browser window you picked
-is read only while it shows the tab it showed when you picked it. It keeps the names on the video tiles, which tile is highlighted, the
+window yourself in the menu, that window is read and no other. If it closes,
+nothing is read until you pick again or go back to Automatic. A browser window
+you picked is read only while its title is the one it had when you picked it.
+That is a comparison of titles: another tab with the same title would be read
+too. It keeps the names on the video tiles, which tile is highlighted, the
 caption lines and other visible words, which can include shared content. This
 text is stored in the recording's `call.jsonl`, is used to name the speakers,
 is not sent anywhere and is removed when the recording's folder is pruned.

@@ -469,9 +469,10 @@ of a meeting while the menubar keeps saying "recording". The rules:
   `CallEvidence.swift`; `READ_CALL_WINDOW`, default off; needs Screen
   Recording): while recording, every 2 s, find the meeting window (before
   every screenshot, never kept from an earlier look: a browser window is
-  the call only while its tab is in front; a hand-picked browser window is
-  read only while its title is the one it was picked with,
-  `CallWindowMatcher.pickStillShows`), screenshot it
+  the call only while its tab is in front; a hand-picked window that has
+  closed is not replaced by the automatic match, `CallWindowMatcher.read`;
+  a hand-picked browser window is read only while its title is the one it
+  was picked with, `CallWindowMatcher.pickStillShows`), screenshot it
   alone, OCR it with Vision and append the derived text (tile names, the
   operator's tile, the highlighted tile, named caption lines, screen words;
   no pixels) to the slot's `call.jsonl`. After diarization

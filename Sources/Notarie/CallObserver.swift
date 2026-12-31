@@ -123,9 +123,10 @@ final class CallObserver: @unchecked Sendable {
                     if case .window(let id) = selection { selected = id }
                     let search = try await CallWindowLocator.search(titleOverride: titleOverride, selected: selected)
                     choice = selection == .none ? nil : search.choice
-                    // A picked browser window that now shows another tab is
-                    // not read (and not replaced by the automatic pick: the
-                    // user chose it); it is read again when the tab is back.
+                    // A picked window that has closed, or a picked browser
+                    // window that now shows another tab, is not read (and
+                    // not replaced by the automatic pick: the user chose
+                    // it); it is read again when the tab is back.
                     var rememberTitle: String?
                     if let found = choice, found.window.windowID == selected {
                         if let pickedTitle {

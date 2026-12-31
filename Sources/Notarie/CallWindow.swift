@@ -114,6 +114,14 @@ enum CallWindowMatcher {
         return nil
     }
 
+    /// The window to read. A window picked by hand is the only one read:
+    /// when it has closed, nothing is, until the user picks again or goes
+    /// back to Automatic. Falling back to the automatic match would read
+    /// another meeting than the one chosen.
+    static func read<Window>(picked: Window?, automatic: Window?, pickedByHand: Bool) -> Window? {
+        pickedByHand ? picked : automatic
+    }
+
     /// Whether a window picked by hand still shows what it showed when it
     /// was picked. A browser window is whatever tab is in front, and the
     /// title is the tab's; any other app's window stays the picked one
@@ -208,7 +216,8 @@ enum CallWindowLocator {
     }
 
     /// `find`, plus the windows it passed over. `selected`: a window picked
-    /// by hand, read instead of the best match while it exists.
+    /// by hand, read instead of the best match. When it is gone nothing is
+    /// read (`CallWindowMatcher.read`).
     static func search(titleOverride: String? = nil, selected: CGWindowID? = nil) async throws -> CallWindowSearch {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
         // Helper processes (a browser's audio service) play the audio, so a
@@ -254,7 +263,8 @@ enum CallWindowLocator {
         let ordered = candidates.sorted {
             $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.label() < $1.0.label()
         }.map(\.0)
-        return CallWindowSearch(choice: picked ?? best?.0, automatic: best?.0.window.windowID,
+        return CallWindowSearch(choice: CallWindowMatcher.read(picked: picked, automatic: best?.0, pickedByHand: selected != nil),
+                                automatic: best?.0.window.windowID,
                                 candidates: ordered, rejected: rejected.sorted(),
                                 playing: playing.bundleIDs.sorted())
     }
