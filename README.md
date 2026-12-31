@@ -179,8 +179,8 @@ wrong, so lower is better.
 
 | Model | Size on disk | Languages | English | Arabic | Swedish | Speed |
 | --- | --- | --- | --- | --- | --- | --- |
-| Whisper Large v3 (what Notarie uses) | 2.9 GB | 100 | 6.3 % | 8.6 % | 11.1 % | 3× |
-| Whisper Large v3 Turbo (can be chosen in Settings) | 3.0 GB | 100 | 5.2 % | 9.4 % | 12.2 % | 2× |
+| [Whisper Large v3](https://github.com/argmaxinc/WhisperKit) through WhisperKit (what Notarie uses) | 2.9 GB | 100 | 6.3 % | 8.6 % | 11.1 % | 3× |
+| [Whisper Large v3 Turbo](https://github.com/argmaxinc/WhisperKit) through WhisperKit (can be chosen in Settings) | 3.0 GB | 100 | 5.2 % | 9.4 % | 12.2 % | 2× |
 | [Cohere Transcribe 2.0](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml) | 4.6 GB | 14 | 4.1 % | 2.4 % | no Swedish | 16× |
 | [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) | 1.5 GB | 14 | 5.0 % | 3.4 % | no Swedish | 48× |
 | [Parakeet TDT v3](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) | 470 MB | 25 | 5.0 % | no Arabic | 17.3 % | 43× |
