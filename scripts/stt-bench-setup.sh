@@ -32,6 +32,8 @@ if wants cohere; then
         (cd "$CACHE/FluidAudio" && git fetch --depth 1 origin tag "$FLUIDAUDIO_TAG" && git checkout -q "$FLUIDAUDIO_TAG")
     fi
     (cd "$CACHE/FluidAudio" && swift build -c release --product fluidaudiocli)
+    # The same CLI runs the parakeet-v3 engine, which downloads its own
+    # model (about 470 MB) into $CACHE/models on its first run.
 
     # Only the compiled models the loader picks. The repositories also hold
     # .mlpackage copies and older encoders: all of it is over 20 GB.

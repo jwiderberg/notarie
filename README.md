@@ -183,6 +183,7 @@ wrong, so lower is better.
 | Whisper Large v3 Turbo (can be chosen in Settings) | 3.0 GB | 5.2 % | 9.4 % | 12.2 % | 2× |
 | [Cohere Transcribe 2.0](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml) | 4.6 GB | 4.1 % | 2.4 % | no Swedish | 16× |
 | [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) | 1.5 GB | 5.0 % | 3.4 % | no Swedish | 48× |
+| [Parakeet TDT v3](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) | 470 MB | 5.0 % | no Arabic | 17.3 % | 43× |
 | [tinyasr](https://github.com/dkaraush/tinyasr) | 37 to 48 MB per language group | 8.1 % | 5.2 % | 16.9 % | 61× |
 
 Speed is how many times faster than the recording a 15-minute meeting was
@@ -193,8 +194,9 @@ Read sentences are easier than meetings. On two real meeting recordings,
 which have no reference text to score against, tinyasr wrote about a third of
 the words Whisper wrote and left whole minutes empty. It also takes one
 language per recording, while Notarie's Whisper setup follows a call that
-switches language. The Cohere models have no Swedish. That is why Notarie
-stays on Whisper for now.
+switches language. Parakeet kept up with Whisper's word count on the English
+meeting, but it has no Arabic and is weaker in Swedish. The Cohere models
+have no Swedish. That is why Notarie stays on Whisper for now.
 
 The comparison can be repeated and extended with `scripts/stt-bench.py`,
 described in [Building and developing](docs/development.md).

@@ -29,6 +29,12 @@
     "cmd": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "cohere-transcribe", "{audio}", "--model", "2.0-nano",
             "--model-dir", "{cache}/models/cohere-2.0-nano/q8", "--language", "{language}", "--no-word-timestamps"]
   },
+  "parakeet-v3": {
+    "about": "NVIDIA Parakeet TDT 0.6B v3 (Core ML, 25 European languages, no Arabic) through FluidAudio's CLI. The model, about 470 MB from FluidInference/parakeet-tdt-0.6b-v3-coreml, is downloaded into {cache}/models on the first run.",
+    "needs": ["{cache}/FluidAudio/.build/release/fluidaudiocli"],
+    "cmd": ["{cache}/FluidAudio/.build/release/fluidaudiocli", "transcribe", "{audio}", "--model-version", "v3",
+            "--model-dir", "{cache}/models/parakeet-tdt-0.6b-v3"]
+  },
   "tinyasr": {
     "about": "tinyasr (github.com/dkaraush/tinyasr): INT4 Zipformer models of 30 to 38 MiB, one per language group, through scripts/stt-bench-tinyasr.sh. It takes one language per recording; without one its own detector picks among {languages}.",
     "needs": ["{cache}/tinyasr-cli/tinyasr-cli", "{cache}/tinyasr/models/en-es-it-pt.tzf"],
