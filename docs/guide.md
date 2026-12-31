@@ -282,25 +282,25 @@ Then ask in plain words. Some prompts that work well with transcripts:
 
 After a meeting:
 
-- "Summarise today's meeting with Anna in five bullet points and list what
-  I agreed to do, with deadlines if any were mentioned."
+- "Summarise today's meeting with Anna in five bullet points and list the
+  agreed actions, with deadlines if any were mentioned."
 - "Write a short follow-up email to the guests of yesterday's planning
   meeting with the decisions and next steps."
-- "What questions did the customer ask in this morning's call that we did
-  not answer?"
+- "What questions did the customer ask in this morning's call that went
+  unanswered?"
 
 Across meetings:
 
-- "What have we decided about the budget in the meetings this month? Quote
+- "What was decided about the budget in the meetings this month? Quote
   who said it and link to the transcript."
-- "List every action item assigned to me in the last two weeks that does not
-  appear as done in a later meeting."
+- "List every action item from the last two weeks that does not appear as
+  done in a later meeting."
 - "How has the launch date changed across the weekly syncs since October?"
 
 Before a meeting:
 
-- "I'm meeting Lars tomorrow. Summarise what we discussed in our last three
-  meetings and what I promised him."
+- "Summarise the last three meetings with Lars and what was promised to
+  him, ahead of tomorrow's meeting."
 - "Prepare an agenda for Thursday's steering group from the open points in
   the last two steering group transcripts."
 

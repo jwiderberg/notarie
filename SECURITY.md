@@ -180,8 +180,8 @@ library an earlier version of a dependency shipped.
 - Model downloads from Hugging Face use HTTPS and are checked by size only,
   not against a known hash. Someone who controls those repositories or your
   connection to them could serve a different model. The models are Core ML
-  weights, which limits what a swapped model could do, but I have not
-  verified this further.
+  weights, which limits what a swapped model could do, but this has not
+  been verified further.
 - Notarie depends on WhisperKit and FluidAudio, at the versions pinned in
   `Package.resolved`. Read the dependencies you build.
 - A source build is self-signed. The local identity gives macOS a stable
@@ -239,8 +239,8 @@ Please report privately through a GitHub security advisory:
 
 Say what you found, how to reproduce it and which macOS version you use.
 Please do not open a public issue for anything that exposes recordings or
-keys. I maintain Notarie alone, so allow about a week for a reply. I fix what
-I can and credit the reporter in the release notes unless you would prefer
-not to be named.
+keys. Notarie has one maintainer, so allow about a week for a reply. What can
+be fixed is fixed, and the reporter is credited in the release notes unless
+you would prefer not to be named.
 
 Supported versions are the latest release and the `main` branch.
