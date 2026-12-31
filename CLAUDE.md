@@ -280,7 +280,11 @@ of a meeting while the menubar keeps saying "recording". The rules:
   `Config.cloudTranscriptionAvailable()`. A job keeps the model it was
   queued with, except that `TranscriptionQueue` checks cloud availability
   again when the job starts (`TranscriptionModel.whenRun`): cloud turned
-  off while it waited means the local default.
+  off while it waited means the local default. The queued model is
+  written to meta (`queued_model`) before the job can run, and a launch
+  that resumes a recording asks for that model
+  (`TranscriptionQueue.resumeModel`); with none recorded (cut off while
+  recording, or an older version) it never resumes with a cloud default.
 - **The transcription queue is `TranscriptionQueue`** (one job at a time,
   in order; the running job, its progress and the waiting slugs for the
   menu and the Recordings window; `resumable` picks what launch resumes).

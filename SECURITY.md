@@ -103,7 +103,9 @@ OpenAI receives a recording's audio when you transcribe it with the cloud
 model and your own key. The app does this only after you turn on cloud
 transcription. The setting is checked again when each transcription starts,
 so one that was waiting its turn when you turned it off is transcribed on the
-Mac. A transcription already being sent is finished. The developer commands do it only when `--model` names the
+Mac. A recording whose transcription was interrupted or failed is picked up
+at the next launch with the model it was queued with. Making OpenAI the
+default afterwards does not send it there. A transcription already being sent is finished. The developer commands do it only when `--model` names the
 cloud model. "Test Key" asks OpenAI for its model list with your key and
 sends no audio or text.
 

@@ -148,6 +148,12 @@ struct RecordingMeta: Codable, Sendable {
     // never sent to an uploading sink, and a cloud model is refused for it.
     // Set from the upload toggle at record time. Recorder-local.
     var local_only: Bool?
+    // The model the recording's transcription was last queued with
+    // (TranscriptionModel raw value), written before the job can run. A
+    // launch that resumes the job uses it instead of the default in force
+    // then, so a recording queued for this Mac is not sent to OpenAI
+    // because the default changed while it waited. Recorder-local.
+    var queued_model: String?
     // How the audio was captured. nil = the normal two-stream capture (mic +
     // system). "voice_memo" = a single-stream phone recording imported from
     // the Voice Memos library: everyone is in one stream, so the transcript

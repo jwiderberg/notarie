@@ -99,7 +99,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     $0.transcription_failures = ($0.transcription_failures ?? 0) + 1
                 }
             } catch {
-                appLog.error("transcription: couldn't record the attempt for \(slot.slug, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                appLog.error("transcription: couldn't record the attempt for \(slot.slug, privacy: .public): \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
+            }
+        }
+        queue.queued = { job in
+            do {
+                try Outbox.mutateMeta(job.slot) { $0.queued_model = job.model.rawValue }
+            } catch {
+                appLog.error("transcription: couldn't record the model for \(job.slot.slug, privacy: .public): \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
         }
         queue.fellBackToLocal = { job in
@@ -391,7 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.addButton(withTitle: "OK")
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
-            startTranscription(slot: slot, title: meta.title)
+            startTranscription(slot: slot, title: meta.title, model: resumeModel(meta))
             queuedSlugs.insert(slot.slug)
         }
         if scheduleRecentRetry, !tooRecent.isEmpty {
@@ -436,8 +443,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for slug in plan.queue {
             guard let (slot, meta) = slots[slug] else { continue }
             appLog.notice("transcription resume: queued \(slug, privacy: .public) (\(meta.title, privacy: .public))")
-            startTranscription(slot: slot, title: meta.title)
+            startTranscription(slot: slot, title: meta.title, model: resumeModel(meta))
         }
+    }
+
+    /// The model for a recording that launch picks up again: the one it was
+    /// queued with, never a cloud default chosen since.
+    private func resumeModel(_ meta: RecordingMeta) -> TranscriptionModel {
+        TranscriptionQueue.resumeModel(queued: meta.queued_model, defaultModel: Config.defaultModel())
     }
 
     // MARK: Calendar prompt loop

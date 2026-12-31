@@ -13,6 +13,8 @@
 //     only while cloud transcription is still on and has a key, else the
 //     local default (`TranscriptionModel.whenRun`). Turning cloud
 //     transcription off must keep the audio of every waiting job on the Mac.
+//   - A job resumed at launch asks for the model it was queued with before
+//     the app quit (`resumeModel`), never for a cloud default chosen since.
 //
 // The queue knows nothing about the outbox, AppKit or the engines: what a
 // job does (transcribe, deliver, compress, report a failure) is `work`, and
@@ -35,6 +37,9 @@ final class TranscriptionQueue {
     var defaultModel: () -> TranscriptionModel = { Config.defaultModel() }
     /// Asked when a job starts, not when it is queued.
     var cloudAvailable: () -> Bool = { Config.cloudTranscriptionAvailable() }
+    /// A job was queued, with the model it will ask for. Told before the
+    /// job can run, so the choice outlives the process.
+    var queued: (Job) -> Void = { _ in }
     /// Counts the attempt before the job runs, so one that takes the
     /// process down counts too.
     var countAttempt: (OutboxSlot) -> Void = { _ in }
@@ -77,6 +82,7 @@ final class TranscriptionQueue {
     func run(slot: OutboxSlot, title: String, model: TranscriptionModel? = nil, language: LanguageChoice? = nil) async {
         newestTitle = title
         let queued = Job(slot: slot, title: title, model: model ?? defaultModel(), language: language)
+        self.queued(queued)
         let previous = chain
         if previous != nil {
             queuedSlugs.append(slot.slug)
@@ -150,6 +156,17 @@ final class TranscriptionQueue {
     }
 
     static let maxAttempts = 3
+
+    /// The model a recording resumed at launch is queued with. `queued` is
+    /// what its job asked for before the app quit (meta's `queued_model`):
+    /// that model again. Nothing recorded (a recording cut off before it
+    /// was ever queued, or one from an older version) or a name this
+    /// version doesn't know: the default, but never a cloud one, because
+    /// nobody chose the cloud for this recording.
+    static func resumeModel(queued: String?, defaultModel: TranscriptionModel) -> TranscriptionModel {
+        if let queued, let model = TranscriptionModel(rawValue: queued) { return model }
+        return defaultModel.engine == .openAI ? .default : defaultModel
+    }
 
     /// The recordings that reached a clean stop but never got a transcript
     /// (the app quit during transcription, or the job failed), oldest

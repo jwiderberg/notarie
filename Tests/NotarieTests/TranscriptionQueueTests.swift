@@ -9,6 +9,7 @@ import Testing
         var started: [(slug: String, model: TranscriptionModel)] = []
         var counted: [String] = []
         var fellBack: [String] = []
+        var recorded: [(slug: String, model: TranscriptionModel, startedBefore: Int)] = []
         var changes = 0
         var gates: [String: CheckedContinuation<Void, Never>] = [:]
         var cloud = true
@@ -19,6 +20,7 @@ import Testing
             queue.cloudAvailable = { self.cloud }
             queue.countAttempt = { self.counted.append($0.slug) }
             queue.fellBackToLocal = { self.fellBack.append($0.slot.slug) }
+            queue.queued = { self.recorded.append(($0.slot.slug, $0.model, self.started.count)) }
             queue.changed = { self.changes += 1 }
             queue.work = { job, progress in
                 self.started.append((job.slot.slug, job.model))
@@ -124,6 +126,56 @@ import Testing
         #expect(bench.started[1].model == .turbo)
         bench.finish("b")
         await b.value
+    }
+
+    @Test("a job's model is told when it is queued, before it or anything ahead of it runs")
+    func theModelIsRecordedWhenQueued() async {
+        let bench = Bench(), queue = bench.queue()
+        let a = Task { await queue.run(slot: slot("a"), title: "A") }
+        await wait { bench.started.count == 1 }
+        let b = Task { await queue.run(slot: slot("b"), title: "B", model: .openAIDiarize) }
+        await wait { queue.queuedSlugs == ["b"] }
+        // b waits behind a, and what it asked for is already recorded.
+        #expect(bench.recorded.map(\.slug) == ["a", "b"])
+        #expect(bench.recorded[0].model == .turbo && bench.recorded[0].startedBefore == 0)
+        #expect(bench.recorded[1].model == .openAIDiarize && bench.recorded[1].startedBefore == 1)
+        bench.finish("a")
+        await a.value
+        await wait { bench.started.count == 2 }
+        bench.finish("b")
+        await b.value
+    }
+
+    @Test("a resumed recording asks for the model it was queued with, and never for a cloud default chosen since")
+    func whatModelLaunchResumesWith() {
+        let cloud = TranscriptionModel.openAIDiarize
+        // Queued for this Mac, failed, and OpenAI became the default since.
+        #expect(TranscriptionQueue.resumeModel(queued: "large-v3", defaultModel: cloud) == .largeV3)
+        #expect(TranscriptionQueue.resumeModel(queued: "large-v3_turbo", defaultModel: cloud) == .turbo)
+        // Cut off before it was ever queued, or from an older version.
+        #expect(TranscriptionQueue.resumeModel(queued: nil, defaultModel: cloud) == .largeV3)
+        #expect(TranscriptionQueue.resumeModel(queued: nil, defaultModel: cloud).engine == .whisperKit)
+        #expect(TranscriptionQueue.resumeModel(queued: "a-model-from-the-future", defaultModel: cloud) == .largeV3)
+        // A local default is the user's choice of local model.
+        #expect(TranscriptionQueue.resumeModel(queued: nil, defaultModel: .turbo) == .turbo)
+        // Queued for the cloud: that again (the queue still checks, when it
+        // starts, that cloud transcription is on).
+        #expect(TranscriptionQueue.resumeModel(queued: cloud.rawValue, defaultModel: .largeV3) == cloud)
+        #expect(TranscriptionQueue.resumeModel(queued: cloud.rawValue, defaultModel: .largeV3).whenRun(cloudAvailable: false) == .largeV3)
+    }
+
+    @Test("the queued model survives in meta.json, and older meta without it still reads")
+    func theQueuedModelIsStored() throws {
+        let old = Data(#"{"source":"meeting","audio_retained":true,"title":"T","started_at":"2026-12-01T10:00:00Z","device":"mac","client_version":"0.6.8"}"#.utf8)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var meta = try decoder.decode(RecordingMeta.self, from: old)
+        #expect(meta.queued_model == nil)
+        meta.queued_model = TranscriptionModel.turbo.rawValue
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let again = try decoder.decode(RecordingMeta.self, from: encoder.encode(meta))
+        #expect(again.queued_model == "large-v3_turbo")
     }
 
     @Test("launch resumes finished recordings without a transcript, oldest first, and gives up after three attempts")
