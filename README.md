@@ -128,8 +128,8 @@ In the Claude desktop app, start a Cowork task and choose the transcripts
 folder as the folder Claude works in. macOS may ask whether Claude can open
 your Documents folder. Then ask in plain words, for example:
 
-- "Summarise today's meeting with Anna and list what I agreed to do."
-- "What did we decide about the budget in the meetings this month?"
+- "Summarise today's meeting with Anna and list the agreed actions."
+- "What was decided about the budget in the meetings this month?"
 - "Write a follow-up email from yesterday's planning meeting."
 
 For ongoing use, set up a scheduled task in Cowork, for example every
@@ -209,10 +209,10 @@ described in [Building and developing](docs/development.md).
 - [Building and developing](docs/development.md): build from source, verify a
   download, tests and releases
 
-## Why I built it
+## Why it was built
 
-I work across Teams, Zoom and Meet, and each platform's notes feature covers
-only that platform and needs its own licence. Teams' intelligent recap needs
+Teams, Zoom and Meet each have a notes feature, and each covers only its own
+platform and needs its own licence. Teams' intelligent recap needs
 Teams Premium or a Microsoft 365 Copilot seat
 ([Microsoft Learn](https://learn.microsoft.com/en-us/microsoftteams/intelligent-recap-calls-meetings)).
 Meet's "Take notes for me" needs Workspace Business Standard or higher on the
