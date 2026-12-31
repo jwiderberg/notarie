@@ -78,7 +78,7 @@ enum TranscriptionModel: String, CaseIterable, Codable, Sendable {
     /// Human-readable label where a model is chosen.
     var displayName: String {
         switch self {
-        case .turbo:         return "Large v3 Turbo (on this Mac, faster)"
+        case .turbo:         return "Large v3 Turbo (on this Mac)"
         case .largeV3:       return "Large v3 (on this Mac, most accurate, default)"
         case .medium:        return "Medium (on this Mac, fastest, least accurate)"
         case .openAIDiarize: return "OpenAI (cloud, tells speakers apart)"
