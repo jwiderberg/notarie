@@ -106,7 +106,7 @@ enum VoiceMemoImporter {
         // drops the metadata tracks.
         let apple: STTResult?
         do { apple = try await VoiceMemoLibrary.appleTranscript(for: memo.fileURL) } catch {
-            importLog.error("apple transcript read failed for \(memo.id, privacy: .public): \(String(describing: error), privacy: .public); falling back to STT")
+            importLog.error("apple transcript read failed for \(memo.id, privacy: .public): \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private); falling back to STT")
             apple = nil
         }
         guard let apple, !apple.segments.isEmpty else {
@@ -399,7 +399,7 @@ final class VoiceMemoImportWindowController: NSWindowController, NSWindowDelegat
                 guard let self else { return }
                 self.syncButton.isEnabled = true
                 if let error {
-                    importLog.error("voice memos launch failed: \(String(describing: error), privacy: .public)")
+                    importLog.error("voice memos launch failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                     self.syncStatus = "Could not launch Voice Memos: \(error.localizedDescription)"
                 } else {
                     importLog.notice("voice memos launched hidden for iCloud sync")

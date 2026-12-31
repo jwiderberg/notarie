@@ -223,7 +223,7 @@ enum SinkDispatcher {
         do {
             try Outbox.mutateMeta(slot, change)
         } catch {
-            dispatchLog.error("couldn't record delivery state for \(slot.slug, privacy: .public): \(String(describing: error), privacy: .public)")
+            dispatchLog.error("couldn't record delivery state for \(slot.slug, privacy: .public): \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
         }
     }
 
@@ -232,7 +232,7 @@ enum SinkDispatcher {
             return try Outbox.readMeta(from: slot.metaURL)
         } catch {
             if undecodableLogged.withLock({ $0.insert(slot.slug).inserted }) {
-                dispatchLog.error("meta.json for \(slot.slug, privacy: .public) unreadable; not delivering it: \(String(describing: error), privacy: .public)")
+                dispatchLog.error("meta.json for \(slot.slug, privacy: .public) unreadable; not delivering it: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
             return nil
         }

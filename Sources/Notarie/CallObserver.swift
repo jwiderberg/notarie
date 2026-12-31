@@ -158,7 +158,7 @@ final class CallObserver: @unchecked Sendable {
                 } catch {
                     choice = nil
                     if failures == 0 {
-                        callLog.error("listing windows failed: \(String(describing: error), privacy: .public)")
+                        callLog.error("listing windows failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                     }
                     failures += 1
                 }
@@ -183,7 +183,7 @@ final class CallObserver: @unchecked Sendable {
                 } catch {
                     failures += 1
                     if failures == 1 {
-                        callLog.error("call window read failed: \(String(describing: error), privacy: .public)")
+                        callLog.error("call window read failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                     }
                     choice = nil
                     state.withLock { $0.reading = nil }

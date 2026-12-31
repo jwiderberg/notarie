@@ -299,7 +299,7 @@ enum Config {
                 skipped.append(envKey)
             } catch {
                 failed.append(envKey)
-                configLog.error("migrating \(envKey, privacy: .public) into the keychain failed: \(String(describing: error), privacy: .public)")
+                configLog.error("migrating \(envKey, privacy: .public) into the keychain failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
         }
         if failed.isEmpty { defaults.set(true, forKey: migratedFlagKey) }

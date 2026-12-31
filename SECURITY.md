@@ -149,8 +149,9 @@ logged or sent. A name you pick and save is written into the transcript.
 
 Notarie writes to the macOS system log. Those lines include meeting titles,
 the names of imported files and the recording folder names made from them,
-so that a problem can be traced to a recording. Transcript text, window
-titles, file paths and error details are not readable there. The log can be
+so that a problem can be traced to a recording. Of an error, its kind and code
+are written, such as `NSCocoaErrorDomain 513`. Transcript text, window
+titles, file paths and the text of errors are not readable there. The log can be
 read by administrator accounts on the Mac and is part of a sysdiagnose, so
 look through one before you send it to anyone.
 

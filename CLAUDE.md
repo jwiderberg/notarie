@@ -50,7 +50,7 @@ module). CI runs `swift test` directly. Suites: Smoke, Lifecycle,
 TranscriptBuilder (fixtures in `TranscriptBuilderFixtures.swift`, shared
 with `--cleanup-test`), TranscriberWindow, CaptureSupport, Settings
 (+ SettingsParser, serialized because it sets environment variables),
-PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue, VoiceClip, AppUpdate. Add tests with any logic
+PaddedCAFWriter, MicPadding, EchoCanceller, StatusItemPolicy, MeetingDetails, PreviousName, CallWindow, HarnessGate, FileTranscription, ActivityLock, TranscriptionQueue, VoiceClip, AppUpdate, LogSafe. Add tests with any logic
 change.
 
 Requires Swift 6.2+ (Xcode 26, which runs on macOS 15.6+) to build; the app
@@ -338,7 +338,9 @@ of a meeting while the menubar keeps saying "recording". The rules:
   the heading, speaker labels, paragraphs and invite notes through `inert`
   (`<` and `![` neutralised, so a notes app loads nothing). Window titles
   from the call-window search are logged `.private`.
-- **Logs:** error bodies and paths are `.private`. Titles/slugs stay `.public`
+- **Logs:** error bodies and paths are `.private`; an error's domain and
+  code go beside them as `LogSafe.code(error)`, `.public`. `LogSafeTests`
+  reads every source file and fails on a public error text or path. Titles/slugs stay `.public`
   on purpose (post-mortems need them). Admin accounts and a sysdiagnose
   can read them; SECURITY.md says so.
 

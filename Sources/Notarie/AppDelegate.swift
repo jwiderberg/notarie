@@ -318,7 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             try FileManager.default.createDirectory(at: Outbox.rootURL, withIntermediateDirectories: true)
         } catch {
-            appLog.error("instance lock: couldn't create outbox: \(error.localizedDescription, privacy: .public)")
+            appLog.error("instance lock: couldn't create outbox: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
             return .failed("Couldn't create \(Outbox.rootURL.path): \(error.localizedDescription)")
         }
         let path = Outbox.rootURL.appendingPathComponent(".lock").path
@@ -379,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do {
                 try Outbox.mutateMeta(slot) { $0.ended_at = endedAt }
             } catch {
-                appLog.error("recovery: couldn't write meta for \(slot.slug, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                appLog.error("recovery: couldn't write meta for \(slot.slug, privacy: .public): \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
                 continue
             }
             let minutes = Int(endedAt.timeIntervalSince(meta.started_at) / 60)
@@ -485,7 +485,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             do {
                 events = try await EventKitCalendar.upcoming(withinMinutes: Config.calendarPromptMinutes())
             } catch {
-                calendarLog.error("eventkit calendar poll failed: \(String(describing: error), privacy: .public)")
+                calendarLog.error("eventkit calendar poll failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                 return
             }
             self.offerToRecord(from: events)
@@ -1174,7 +1174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // you hit record shows up (and silent auto-tag can match it).
                 return try await EventKitCalendar.upcoming(withinMinutes: 30, lookbackMinutes: 60)
             } catch {
-                calendarLog.error("manual-start eventkit fetch failed: \(String(describing: error), privacy: .public)")
+                calendarLog.error("manual-start eventkit fetch failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                 return []
             }
         }
@@ -1798,7 +1798,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     }
                     done += names
                 } catch {
-                    appLog.error("renaming speakers in \(transcription.slug, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                    appLog.error("renaming speakers in \(transcription.slug, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                     failure = error
                 }
             }
@@ -1806,7 +1806,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try VoiceStore.shared.update { data in data.pending.removeAll { written.contains($0) } }
             if let failure { throw failure }
         } catch {
-            appLog.error("not every speaker name was written: \(String(describing: error), privacy: .public)")
+            appLog.error("not every speaker name was written: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             if alerting { presentError("Some transcripts couldn't be updated with the name. The app tries again after the next change and at the next launch.", error: error) }
         }
         deliverRenamed(renamed)
@@ -1820,7 +1820,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try TranscriptionJob.finishInterruptedWrite(slot: slot)
                 appLog.notice("\(slot.slug, privacy: .public): finished an interrupted transcript write")
             } catch {
-                appLog.error("\(slot.slug, privacy: .public): couldn't finish an interrupted transcript write: \(String(describing: error), privacy: .public)")
+                appLog.error("\(slot.slug, privacy: .public): couldn't finish an interrupted transcript write: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
         }
     }
@@ -1844,7 +1844,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 $0.prune { Outbox.slot(forDir: Outbox.rootURL.appendingPathComponent($0, isDirectory: true)).hasAudio }
             }
         } catch {
-            appLog.error("pruning voices failed: \(String(describing: error), privacy: .public)")
+            appLog.error("pruning voices failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
         }
     }
 

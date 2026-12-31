@@ -167,7 +167,7 @@ enum TranscriptionJob {
                 throw CancellationError()
             } catch {
                 try? fm.removeItem(at: out)
-                jobLog.error("\(slot.slug, privacy: .public): echo cancellation failed, transcribing the raw mic: \(String(describing: error), privacy: .public)")
+                jobLog.error("\(slot.slug, privacy: .public): echo cancellation failed, transcribing the raw mic: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
         }
 
@@ -255,7 +255,7 @@ enum TranscriptionJob {
             let new = wanted ? heard.map { samples($0, labelled: labelled, onMic: onMic, results: results, meta: meta, slug: slot.slug) } ?? [] : []
             try store.transcribed(slug: slot.slug, results: results, new: new, consent: consent)
         } catch {
-            jobLog.error("\(slot.slug, privacy: .public): couldn't store its voices: \(String(describing: error), privacy: .public)")
+            jobLog.error("\(slot.slug, privacy: .public): couldn't store its voices: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
         }
     }
 
@@ -303,7 +303,7 @@ enum TranscriptionJob {
             return try await Diarizer.shared.diarize(audioPath: audio.path, onProgress: onProgress)
         } catch {
             Transcriber.shared.trace?("diarize failed: \(error)")
-            jobLog.error("diarization failed for \(audio.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public); transcript left unlabelled")
+            jobLog.error("diarization failed for \(audio.lastPathComponent, privacy: .public): \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private); transcript left unlabelled")
             return nil
         }
     }
@@ -334,7 +334,7 @@ enum TranscriptionJob {
             do {
                 if let old = try SlotResults.read(slot) { results.carryNames(from: old, meta: meta) }
             } catch {
-                jobLog.error("\(slot.slug, privacy: .public): can't read the previous results, speaker names are not carried over and the file is set aside: \(String(describing: error), privacy: .public)")
+                jobLog.error("\(slot.slug, privacy: .public): can't read the previous results, speaker names are not carried over and the file is set aside: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                 try SlotResults.setAside(slot)
             }
             return try write(slot: slot, meta: meta, results: results, newTranscription: true)

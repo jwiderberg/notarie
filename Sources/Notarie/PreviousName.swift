@@ -90,9 +90,9 @@ enum PreviousName {
             do {
                 try fm.moveItem(at: oldFolder, to: newFolder)
                 movedFolder = true
-                moveLog.notice("moved \(oldFolder.path, privacy: .public) to \(newFolder.path, privacy: .public)")
+                moveLog.notice("moved \(oldFolder.path, privacy: .private) to \(newFolder.path, privacy: .private)")
             } catch {
-                moveLog.error("could not move \(oldFolder.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                moveLog.error("could not move \(oldFolder.path, privacy: .private): \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
             }
         case .keep:
             break
@@ -115,7 +115,7 @@ enum PreviousName {
                 try KeychainStore.set(account, value)
                 secrets += 1
             } catch {
-                moveLog.error("could not copy the \(account, privacy: .public) secret: \(String(describing: error), privacy: .public)")
+                moveLog.error("could not copy the \(account, privacy: .public) secret: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
         }
 

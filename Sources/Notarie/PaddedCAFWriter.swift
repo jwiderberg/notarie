@@ -385,7 +385,7 @@ final class PaddedCAFWriter: @unchecked Sendable {
     private func noteFailure(_ writer: AVAssetWriter) -> Bool {
         guard writer.status == .failed else { return false }
         if stats.markFailed() {
-            log.error("asset writer failed: \(writer.error?.localizedDescription ?? "unknown", privacy: .public)")
+            log.error("asset writer failed: \(LogSafe.code(writer.error), privacy: .public) \(writer.error?.localizedDescription ?? "unknown", privacy: .private)")
         }
         return true
     }

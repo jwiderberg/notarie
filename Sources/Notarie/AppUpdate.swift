@@ -334,7 +334,7 @@ enum AppUpdate {
         do {
             _ = try fm.replaceItemAt(bundle, withItemAt: unpacked)
         } catch {
-            updateLog.error("update: replace failed: \(error.localizedDescription, privacy: .public)")
+            updateLog.error("update: replace failed: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
             throw Failure.install("The new version couldn't be put in place. The app was left as it was.")
         }
         updateLog.notice("update: \(currentVersion, privacy: .public) replaced by \(release.version, privacy: .public)")

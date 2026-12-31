@@ -412,7 +412,7 @@ final class SystemAudioTapCapture: SystemAudioEngine, @unchecked Sendable {
                     succeeded = true
                     break
                 } catch {
-                    tapLog.error("system audio tap rebuild attempt \(attempt, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                    tapLog.error("system audio tap rebuild attempt \(attempt, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                     try? await Task.sleep(for: RestartBackoff.retryDelay)
                 }
             }
@@ -577,7 +577,7 @@ final class SystemAudioTapCapture: SystemAudioEngine, @unchecked Sendable {
                 streamFormat = try CoreAudioHAL.get(tapStream, kAudioStreamPropertyVirtualFormat, step: "read tap stream virtual format")
                 formatSource = "stream"
             } catch {
-                tapLog.error("tap stream format unreadable (\(String(describing: error), privacy: .public)); using the tap's own format \(CoreAudioHAL.describe(tapFormat), privacy: .public)")
+                tapLog.error("tap stream format unreadable (\(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)); using the tap's own format \(CoreAudioHAL.describe(tapFormat), privacy: .public)")
                 streamFormat = tapFormat
                 formatSource = "tap(fallback)"
             }

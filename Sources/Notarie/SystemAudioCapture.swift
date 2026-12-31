@@ -316,7 +316,7 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, Syst
                     sysLog.notice("system audio stream restarted (\(reason, privacy: .public), attempt \(attempt, privacy: .public))")
                     return
                 } catch {
-                    sysLog.error("system audio restart attempt \(attempt, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                    sysLog.error("system audio restart attempt \(attempt, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
                     try? await Task.sleep(for: RestartBackoff.retryDelay)
                 }
             }
@@ -368,9 +368,9 @@ final class SystemAudioCapture: NSObject, SCStreamOutput, SCStreamDelegate, Syst
         // flag, this is the expected end-of-stream callback and we have
         // nothing to do — RecordingSession is already finishing things.
         guard !stoppingByRequest else { return }
-        sysLog.error("stream stopped by the system: \(error.localizedDescription, privacy: .public)")
+        sysLog.error("stream stopped by the system: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
         Task { @MainActor [weak self] in
-            self?.scheduleRestart(reason: "stream stopped: \(error.localizedDescription)")
+            self?.scheduleRestart(reason: "stream stopped: \(LogSafe.code(error))")
         }
     }
 

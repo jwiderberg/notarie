@@ -310,7 +310,7 @@ enum Outbox {
         } catch {
             // The title comes from whoever sent the invite; a name the
             // filesystem rejects must not stop the recording.
-            outboxLog.error("couldn't create slot dir from title (\(error.localizedDescription, privacy: .public)); using untitled")
+            outboxLog.error("couldn't create slot dir from title (\(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)); using untitled")
             return slot(forDir: try create(base: Self.slug(title: "", startedAt: startedAt)))
         }
     }
@@ -394,7 +394,7 @@ enum Outbox {
                     try fm.removeItem(at: part)
                     outboxLog.notice("removed interrupted compression \(part.lastPathComponent, privacy: .public) from \(slot.slug, privacy: .public)")
                 } catch {
-                    outboxLog.error("couldn't remove interrupted compression \(part.lastPathComponent, privacy: .public) from \(slot.slug, privacy: .public): \(String(describing: error), privacy: .public)")
+                    outboxLog.error("couldn't remove interrupted compression \(part.lastPathComponent, privacy: .public) from \(slot.slug, privacy: .public): \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                 }
             }
         }
@@ -432,7 +432,7 @@ enum Outbox {
                 try? fm.removeItem(at: stream.raw)
                 outboxLog.info("compressed \(stream.raw.lastPathComponent, privacy: .public) → m4a (\(validated.size, privacy: .public) bytes, peak=\(validated.peak, privacy: .public)), raw removed")
             } catch {
-                outboxLog.error("compress \(stream.raw.lastPathComponent, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                outboxLog.error("compress \(stream.raw.lastPathComponent, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
             }
         }
     }
@@ -509,7 +509,7 @@ enum Outbox {
                         try fm.removeItem(at: url)
                         outboxLog.info("pruned audio \(slot.slug, privacy: .public)/\(url.lastPathComponent, privacy: .public) (audio only, older than \(keepDays, privacy: .public)d)")
                     } catch {
-                        outboxLog.error("prune \(slot.slug, privacy: .public)/\(url.lastPathComponent, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                        outboxLog.error("prune \(slot.slug, privacy: .public)/\(url.lastPathComponent, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                     }
                 }
             case .wholeSlot:
@@ -517,7 +517,7 @@ enum Outbox {
                     try fm.removeItem(at: slot.dirURL)
                     outboxLog.info("pruned \(slot.slug, privacy: .public) (older than \(keepDays, privacy: .public)d)")
                 } catch {
-                    outboxLog.error("prune \(slot.slug, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+                    outboxLog.error("prune \(slot.slug, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                 }
             }
         }

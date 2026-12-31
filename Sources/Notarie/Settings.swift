@@ -472,7 +472,7 @@ enum SettingsStorage {
                 guard let value = try KeychainStore.get(k), !value.isEmpty else { return nil }
                 return value
             } catch {
-                settingsLog.error("keychain read failed for \(k, privacy: .public): \(String(describing: error), privacy: .public)")
+                settingsLog.error("keychain read failed for \(k, privacy: .public): \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
                 return nil
             }
         case .int:
@@ -549,7 +549,7 @@ final class Settings {
                 try SettingsStorage.remove(spec.key)
             }
         } catch {
-            settingsLog.fault("storing \(spec.key.name, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            settingsLog.fault("storing \(spec.key.name, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(String(describing: error), privacy: .private)")
         }
     }
 

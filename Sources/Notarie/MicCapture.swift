@@ -277,7 +277,7 @@ final class MicCapture: @unchecked Sendable {
                     self.backoff.noteRecovered()
                     return
                 } catch {
-                    micLog.error("mic restart attempt \(attempt, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                    micLog.error("mic restart attempt \(attempt, privacy: .public) failed: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
                     try? await Task.sleep(for: RestartBackoff.retryDelay)
                 }
             }
@@ -454,7 +454,7 @@ final class MicCapture: @unchecked Sendable {
         while remaining > 0 {
             zeros.frameLength = AVAudioFrameCount(min(remaining, Int(chunk)))
             do { try file.write(from: zeros) } catch {
-                micLog.error("silence padding write failed: \(error.localizedDescription, privacy: .public)")
+                micLog.error("silence padding write failed: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
                 break
             }
             remaining -= Int(zeros.frameLength)
@@ -518,7 +518,7 @@ final class MicCapture: @unchecked Sendable {
             do {
                 audioFile = try AVAudioFile(forWriting: outputURL, settings: fileSettings)
             } catch {
-                micLog.error("AVAudioFile init failed: \(error.localizedDescription, privacy: .public)")
+                micLog.error("AVAudioFile init failed: \(LogSafe.code(error), privacy: .public) \(error.localizedDescription, privacy: .private)")
                 throw MicCaptureError.fileCreateFailed(underlying: error)
             }
             file = audioFile
@@ -676,7 +676,7 @@ final class MicCapture: @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         logResumePad()
-        micLog.notice("stop: frames=\(self.stats.frameCount, privacy: .public) nonSilentFrames=\(self.stats.nonSilentFrames, privacy: .public) peak=\(self.stats.maxPeakAmplitude, privacy: .public) writeErrors=\(self.stats.writeErrors, privacy: .public) firstWriteError=\(self.stats.firstWriteError ?? "nil", privacy: .public) restarts=\(self.stats.restarts, privacy: .public) paddedSeconds=\(String(format: "%.1f", self.paddedSecondsTotal), privacy: .public)")
+        micLog.notice("stop: frames=\(self.stats.frameCount, privacy: .public) nonSilentFrames=\(self.stats.nonSilentFrames, privacy: .public) peak=\(self.stats.maxPeakAmplitude, privacy: .public) writeErrors=\(self.stats.writeErrors, privacy: .public) firstWriteError=\(self.stats.firstWriteError ?? "nil", privacy: .private) restarts=\(self.stats.restarts, privacy: .public) paddedSeconds=\(String(format: "%.1f", self.paddedSecondsTotal), privacy: .public)")
         // AVAudioFile flushes/closes on deinit.
         file = nil
     }
