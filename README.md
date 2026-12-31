@@ -177,14 +177,14 @@ Arabic and Swedish from the public [FLEURS](https://huggingface.co/datasets/goog
 set. The figure is the word error rate, the share of words that came out
 wrong, so lower is better.
 
-| Model | Size on disk | English | Arabic | Swedish | Speed |
-| --- | --- | --- | --- | --- | --- |
-| Whisper Large v3 (what Notarie uses) | 2.9 GB | 6.3 % | 8.6 % | 11.1 % | 3× |
-| Whisper Large v3 Turbo (can be chosen in Settings) | 3.0 GB | 5.2 % | 9.4 % | 12.2 % | 2× |
-| [Cohere Transcribe 2.0](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml) | 4.6 GB | 4.1 % | 2.4 % | no Swedish | 16× |
-| [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) | 1.5 GB | 5.0 % | 3.4 % | no Swedish | 48× |
-| [Parakeet TDT v3](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) | 470 MB | 5.0 % | no Arabic | 17.3 % | 43× |
-| [tinyasr](https://github.com/dkaraush/tinyasr) | 37 to 48 MB per language group | 8.1 % | 5.2 % | 16.9 % | 61× |
+| Model | Size on disk | Languages | English | Arabic | Swedish | Speed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Whisper Large v3 (what Notarie uses) | 2.9 GB | About 100 | 6.3 % | 8.6 % | 11.1 % | 3× |
+| Whisper Large v3 Turbo (can be chosen in Settings) | 3.0 GB | About 100 | 5.2 % | 9.4 % | 12.2 % | 2× |
+| [Cohere Transcribe 2.0](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml) | 4.6 GB | 14 | 4.1 % | 2.4 % | no Swedish | 16× |
+| [Cohere Transcribe 2.0 Nano](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) | 1.5 GB | 14 | 5.0 % | 3.4 % | no Swedish | 48× |
+| [Parakeet TDT v3](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) | 470 MB | 25 | 5.0 % | no Arabic | 17.3 % | 43× |
+| [tinyasr](https://github.com/dkaraush/tinyasr) | 37 to 48 MB per language group | 75 | 8.1 % | 5.2 % | 16.9 % | 61× |
 
 Speed is how many times faster than the recording a 15-minute meeting was
 transcribed on a MacBook Pro with an M3 Max, loading the model included.
