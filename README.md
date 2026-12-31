@@ -171,8 +171,8 @@ Prices as of December 2026.
 
 ## Speech models compared
 
-Notarie transcribes with Whisper Large v3. I measured it against other models
-that run on a Mac, on the same clips: 25 read sentences each in English,
+Notarie transcribes with Whisper Large v3. It was measured against other
+models that run on a Mac, on the same clips: 25 read sentences each in English,
 Arabic and Swedish from the public [FLEURS](https://huggingface.co/datasets/google/fleurs)
 set. The figure is the word error rate, the share of words that came out
 wrong, so lower is better.
